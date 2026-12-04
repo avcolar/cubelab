@@ -1,13 +1,21 @@
 <template>
-  <q-page class="flex flex-center">
-    <img
-      alt="Quasar logo"
-      src="~assets/quasar-logo-vertical.svg"
-      style="width: 200px; height: 200px"
-    >
-  </q-page>
+  <div />
 </template>
-
 <script setup>
-//
+import { ref } from 'vue'
+import { useCubeControls } from '../composables/useCubeControls.js'
+import { useCubeRenderer } from '../composables/useCubeRenderer.js'
+
+const canvasRef = ref(null)
+const cube = useCubeRenderer(canvasRef)
+useCubeControls(canvasRef, cube)
+window.cubeLab = cube // temporary, remove in Stage 4
 </script>
+
+<style scoped>
+.cube-canvas {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 50px);
+}
+</style>

@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest'
+import { isValidMove } from '../notation.js'
+import { generateShuffle } from '../shuffle.js'
+
+function createSeededRandom (seed) {
+  let value = seed
+  return () => {
+    value = (value * 1664525 + 1013904223) % 4294967296
+    return value / 4294967296
+  }
+}
+
+describe('generateShuffle', () => {
+  it('returns the requested number of valid moves', () => {
+    const moves = generateShuffle(20)
+    expect(moves).toHaveLength(20)
+    expect(moves.every(isValidMove)).toBe(true)
+  })
+
+  it('defaults to 20 moves', () => {
+    expect(generateShuffle()).toHaveLength(20)
+  })
+
+  it('returns an empty list for zero', () => {
+    expect(generateShuffle(0)).toEqual([])
+  })
+
+  it('never repeats a face on consecutive moves', () => {
+    const random = createSeededRandom(12345)
+    for (let run = 0; run < 200; run += 1) {
+      const moves = generateShuffle(30, random)
+      for (let i = 1; i < moves.length; i += 1) {
+        expect(moves[i].face).not.toBe(moves[i - 1].face)
+      }
+    }
+  })
+
+  it('is deterministic for an identical random source', () => {
+    expect(generateShuffle(25, createSeededRandom(7)))
+      .toEqual(generateShuffle(25, createSeededRandom(7)))
+  })
+
+  it('produces valid moves at the extremes of the random range', () => {
+    expect(generateShuffle(10, () => 0).every(isValidMove)).toBe(true)
+    expect(generateShuffle(10, () => 0.999999).every(isValidMove)).toBe(true)
+  })
+
+  it('rejects invalid counts', () => {
+    expect(() => generateShuffle(-1)).toThrow(TypeError)
+    expect(() => generateShuffle(1.5)).toThrow(TypeError)
+    expect(() => generateShuffle('3')).toThrow(TypeError)
+  })
+})

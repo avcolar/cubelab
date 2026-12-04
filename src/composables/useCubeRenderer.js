@@ -1,0 +1,636 @@
+import {
+  BoxGeometry,
+  CanvasTexture,
+  EdgesGeometry,
+  Group,
+  LineBasicMaterial,
+  LineSegments,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  PerspectiveCamera,
+  PlaneGeometry,
+  Raycaster,
+  Scene,
+  Vector2,
+  Vector3,
+  WebGLRenderer
+} from 'three'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import {
+  FACE_NAMES,
+  FACES,
+  applyMove,
+  createHistory,
+  createSolvedState,
+  generateShuffle,
+  getCubeletKind,
+  getLayerIds,
+  hasWhiteSticker,
+  isValidMove,
+  parseNotation
+} from '../cube/index.js'
+
+const CUBELET_SIZE = 0.96
+const HALF_SIZE = CUBELET_SIZE / 2
+const LABEL_SIZE = 0.64
+const LABEL_OFFSET = 0.004
+const LABEL_TEXTURE_SIZE = 64
+const FIELD_OF_VIEW = 40
+const BOUNDING_RADIUS = Math.sqrt(3) * 1.5
+const FIT_MARGIN = 1.1
+const MAX_PIXEL_RATIO = 2
+const ELEVATION_LIMIT = 1.45
+const DEFAULT_AZIMUTH = 0.7
+const DEFAULT_ELEVATION = 0.5
+const CLEAR_COLOR = 0x15171c
+const MOVE_DURATION_MS = 220
+const SEQUENCE_DURATION_MS = 130
+const SHUFFLE_LENGTH = 20
+const DEMO_NOTATION = "R U R' U' R' F R2 U' R' U' R U R' F'"
+
+// BoxGeometry material groups are ordered +x, -x, +y, -y, +z, -z (verify in docs).
+const BOX_FACE_ORDER = Object.freeze(['R', 'L', 'U', 'D', 'F', 'B'])
+const AXIS_KEYS = Object.freeze(['x', 'y', 'z'])
+const FILTER_KEYS = Object.freeze({ center: 'centers', edge: 'edges', corner: 'corners' })
+const VARIANTS = Object.freeze(['normal', 'dim'])
+
+const STICKER_COLORS = Object.freeze({
+  U: 0xf2f2f2,
+  D: 0xf5d000,
+  F: 0x1f9e4d,
+  B: 0x1d52b8,
+  R: 0xc8281e,
+  L: 0xf07a14
+})
+const PLASTIC_COLOR = 0x101114
+
+// Opacity and brightness per style and variant. "dim" is used by the Whites highlight.
+const STYLE_SPECS = Object.freeze({
+  grid: {
+    transparent: false,
+    normal: { sticker: 1, plastic: 1, shade: 1 },
+    dim: { sticker: 1, plastic: 1, shade: 0.22 }
+  },
+  glass: {
+    transparent: true,
+    normal: { sticker: 0.6, plastic: 0.18, shade: 1 },
+    dim: { sticker: 0.12, plastic: 0.04, shade: 1 }
+  }
+})
+
+function easeInOutQuad (t) {
+  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
+}
+
+function computeFitDistance (aspect) {
+  const verticalHalf = (FIELD_OF_VIEW * Math.PI) / 360
+  const horizontalHalf = Math.atan(Math.tan(verticalHalf) * aspect)
+  return (BOUNDING_RADIUS * FIT_MARGIN) / Math.sin(Math.min(verticalHalf, horizontalHalf))
+}
+
+function createFaceMaterial (colorHex, opacity, shade, transparent) {
+  const material = new MeshBasicMaterial({
+    color: colorHex,
+    transparent,
+    opacity,
+    depthWrite: !transparent,
+    polygonOffset: !transparent,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1
+  })
+  material.color.multiplyScalar(shade)
+  return material
+}
+
+function buildMaterialSets (track) {
+  const sets = {}
+  for (const styleName of Object.keys(STYLE_SPECS)) {
+    const spec = STYLE_SPECS[styleName]
+    sets[styleName] = {}
+    for (const variant of VARIANTS) {
+      const level = spec[variant]
+      const set = {}
+      for (const face of FACE_NAMES) {
+        set[face] = track(
+          createFaceMaterial(STICKER_COLORS[face], level.sticker, level.shade, spec.transparent)
+        )
+      }
+      set.plastic = track(
+        createFaceMaterial(PLASTIC_COLOR, level.plastic, level.shade, spec.transparent)
+      )
+      sets[styleName][variant] = set
+    }
+  }
+  return sets
+}
+
+/** Builds, for one cubelet, a six-entry material array per style and variant. */
+function buildMaterialArrays (home, materialSets) {
+  const result = {}
+  for (const styleName of Object.keys(materialSets)) {
+    result[styleName] = {}
+    for (const variant of VARIANTS) {
+      const set = materialSets[styleName][variant]
+      result[styleName][variant] = BOX_FACE_ORDER.map((face) => {
+        const { axis, sign } = FACES[face]
+        return home[axis] === sign ? set[face] : set.plastic
+      })
+    }
+  }
+  return result
+}
+
+function createLabelMaterial (text, track) {
+  const canvas = document.createElement('canvas')
+  canvas.width = LABEL_TEXTURE_SIZE
+  canvas.height = LABEL_TEXTURE_SIZE
+  const context = canvas.getContext('2d')
+  if (context === null) {
+    throw new Error('2D canvas context is unavailable.')
+  }
+  const centre = LABEL_TEXTURE_SIZE / 2
+  context.font = `bold ${Math.round(LABEL_TEXTURE_SIZE * 0.62)}px sans-serif`
+  context.textAlign = 'center'
+  context.textBaseline = 'middle'
+  context.lineJoin = 'round'
+  context.lineWidth = LABEL_TEXTURE_SIZE * 0.1
+  context.strokeStyle = '#000000'
+  context.fillStyle = '#ffffff'
+  context.strokeText(text, centre, centre)
+  context.fillText(text, centre, centre)
+  const texture = track(new CanvasTexture(canvas))
+  return track(new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }))
+}
+
+/** Creates a label plane lying just outside one face of a cubelet, in its local frame. */
+function createLabelPlane (planeGeometry, material, face) {
+  const { axis, sign } = FACES[face]
+  const plane = new Mesh(planeGeometry, material)
+  const offset = (HALF_SIZE + LABEL_OFFSET) * sign
+  plane.position.set(
+    axis === 0 ? offset : 0,
+    axis === 1 ? offset : 0,
+    axis === 2 ? offset : 0
+  )
+  if (axis === 0) {
+    plane.rotation.y = sign * (Math.PI / 2)
+  } else if (axis === 1) {
+    plane.rotation.x = -sign * (Math.PI / 2)
+  } else if (sign < 0) {
+    plane.rotation.y = Math.PI
+  }
+  plane.visible = false
+  return plane
+}
+
+/**
+ * Three.js renderer for the cube.
+ * @param {import('vue').Ref<HTMLCanvasElement|null>} canvasRef
+ */
+export function useCubeRenderer (canvasRef) {
+  // Reactive settings, bound to the UI in Stage 4.
+  const style = ref('grid')
+  const filters = reactive({ centers: true, edges: true, corners: true })
+  const highlightWhites = ref(false)
+  const showNumbers = ref(false)
+  const showFaces = ref(false)
+  const isBusy = ref(false)
+  const historyLength = ref(0)
+  const errorMessage = ref('')
+  const canUndo = computed(() => historyLength.value > 0 && !isBusy.value)
+
+  // Non-reactive internals.
+  const history = createHistory()
+  const queue = []
+  const entries = []
+  const meshes = []
+  const disposables = []
+  const orbit = {
+    azimuth: DEFAULT_AZIMUTH,
+    elevation: DEFAULT_ELEVATION,
+    distance: computeFitDistance(1)
+  }
+  // Scratch objects, allocated once and reused.
+  const scratchMatrix = new Matrix4()
+  const scratchVector = new Vector3()
+  const scratchPointer = new Vector2()
+
+  let state = createSolvedState()
+  let renderer = null
+  let scene = null
+  let camera = null
+  let cubeGroup = null
+  let pivot = null
+  let raycaster = null
+  let lineMaterials = null
+  let resizeObserver = null
+  let frameId = 0
+  let active = null
+  let needsRender = true
+  let cameraDirty = true
+
+  function track (item) {
+    disposables.push(item)
+    return item
+  }
+
+  function markCameraDirty () {
+    cameraDirty = true
+    needsRender = true
+  }
+
+  function updateCamera () {
+    const cosElevation = Math.cos(orbit.elevation)
+    camera.position.set(
+      orbit.distance * cosElevation * Math.sin(orbit.azimuth),
+      orbit.distance * Math.sin(orbit.elevation),
+      orbit.distance * cosElevation * Math.cos(orbit.azimuth)
+    )
+    camera.lookAt(0, 0, 0)
+    cameraDirty = false
+  }
+
+  /** Writes a cubelet's logical position and orientation into its mesh. */
+  function syncEntry (entry, cubelet) {
+    const o = cubelet.orient
+    entry.mesh.position.set(cubelet.pos[0], cubelet.pos[1], cubelet.pos[2])
+    scratchMatrix.set(
+      o[0], o[1], o[2], 0,
+      o[3], o[4], o[5], 0,
+      o[6], o[7], o[8], 0,
+      0, 0, 0, 1
+    )
+    entry.mesh.quaternion.setFromRotationMatrix(scratchMatrix)
+  }
+
+  function applyMaterials () {
+    const styleName = style.value
+    if (STYLE_SPECS[styleName] === undefined) {
+      return
+    }
+    for (const entry of entries) {
+      const variant = highlightWhites.value && !entry.white ? 'dim' : 'normal'
+      entry.mesh.material = entry.materials[styleName][variant]
+      entry.outline.material = lineMaterials[styleName]
+    }
+    needsRender = true
+  }
+
+  function applyFilters () {
+    for (const entry of entries) {
+      entry.mesh.visible = filters[FILTER_KEYS[entry.kind]]
+    }
+    needsRender = true
+  }
+
+  function applyLabels () {
+    for (const entry of entries) {
+      const hideNumbers = showFaces.value && entry.kind === 'center'
+      for (const plane of entry.numberPlanes) {
+        plane.visible = showNumbers.value && !hideNumbers
+      }
+      if (entry.facePlane !== null) {
+        entry.facePlane.visible = showFaces.value
+      }
+    }
+    needsRender = true
+  }
+
+  function buildCubelets () {
+    const boxGeometry = track(new BoxGeometry(CUBELET_SIZE, CUBELET_SIZE, CUBELET_SIZE))
+    const edgesGeometry = track(new EdgesGeometry(boxGeometry))
+    const planeGeometry = track(new PlaneGeometry(LABEL_SIZE, LABEL_SIZE))
+    const materialSets = buildMaterialSets(track)
+    lineMaterials = {
+      grid: track(new LineBasicMaterial({ color: 0x000000 })),
+      glass: track(new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 }))
+    }
+    const numberMaterials = state.map((cubelet) => createLabelMaterial(String(cubelet.id + 1), track))
+    const faceMaterials = {}
+    for (const face of FACE_NAMES) {
+      faceMaterials[face] = createLabelMaterial(face, track)
+    }
+
+    for (const cubelet of state) {
+      const materials = buildMaterialArrays(cubelet.home, materialSets)
+      const mesh = new Mesh(boxGeometry, materials.grid.normal)
+      mesh.userData.cubeletId = cubelet.id
+      const outline = new LineSegments(edgesGeometry, lineMaterials.grid)
+      mesh.add(outline)
+
+      const kind = getCubeletKind(cubelet)
+      const numberPlanes = []
+      let facePlane = null
+      for (const face of FACE_NAMES) {
+        const { axis, sign } = FACES[face]
+        if (cubelet.home[axis] !== sign) {
+          continue
+        }
+        const numberPlane = createLabelPlane(planeGeometry, numberMaterials[cubelet.id], face)
+        mesh.add(numberPlane)
+        numberPlanes.push(numberPlane)
+        if (kind === 'center') {
+          facePlane = createLabelPlane(planeGeometry, faceMaterials[face], face)
+          mesh.add(facePlane)
+        }
+      }
+
+      const entry = {
+        id: cubelet.id,
+        kind,
+        white: hasWhiteSticker(cubelet),
+        mesh,
+        outline,
+        materials,
+        numberPlanes,
+        facePlane
+      }
+      syncEntry(entry, cubelet)
+      cubeGroup.add(mesh)
+      entries.push(entry)
+      meshes.push(mesh)
+    }
+  }
+
+  function resize () {
+    if (renderer === null) {
+      return
+    }
+    const canvas = renderer.domElement
+    const width = canvas.clientWidth
+    const height = canvas.clientHeight
+    if (width === 0 || height === 0) {
+      return
+    }
+    renderer.setSize(width, height, false)
+    camera.aspect = width / height
+    camera.updateProjectionMatrix()
+    orbit.distance = computeFitDistance(camera.aspect)
+    markCameraDirty()
+  }
+
+  function startNext (now) {
+    const item = queue.shift()
+    const { axis, sign } = FACES[item.move.face]
+    const ids = getLayerIds(state, item.move.face)
+    for (const id of ids) {
+      pivot.add(entries[id].mesh)
+    }
+    active = {
+      move: item.move,
+      ids,
+      axisKey: AXIS_KEYS[axis],
+      // Matches the logic module: -sign * turns quarter turns about the +axis.
+      angle: -sign * item.move.turns * (Math.PI / 2),
+      durationMs: item.durationMs,
+      startTime: now
+    }
+  }
+
+  function finishMove () {
+    pivot.rotation.set(0, 0, 0)
+    state = applyMove(state, active.move)
+    for (const id of active.ids) {
+      cubeGroup.add(entries[id].mesh)
+      syncEntry(entries[id], state[id])
+    }
+    active = null
+    isBusy.value = queue.length > 0
+  }
+
+  function advanceAnimation (now) {
+    if (active === null) {
+      if (queue.length === 0) {
+        return
+      }
+      startNext(now)
+    }
+    const t = Math.min((now - active.startTime) / active.durationMs, 1)
+    pivot.rotation[active.axisKey] = active.angle * easeInOutQuad(t)
+    needsRender = true
+    if (t >= 1) {
+      finishMove()
+    }
+  }
+
+  function frame (now) {
+    frameId = requestAnimationFrame(frame)
+    advanceAnimation(now)
+    if (!needsRender) {
+      return
+    }
+    if (cameraDirty) {
+      updateCamera()
+    }
+    renderer.render(scene, camera)
+    needsRender = false
+  }
+
+  function enqueue (moves, durationMs, record) {
+    for (const move of moves) {
+      if (record) {
+        history.push(move)
+      }
+      queue.push({ move: { face: move.face, turns: move.turns }, durationMs })
+    }
+    historyLength.value = history.length
+    isBusy.value = queue.length > 0
+    needsRender = true
+  }
+
+  function canAcceptInput () {
+    return renderer !== null && !isBusy.value
+  }
+
+  /** Turns one layer. Returns false when the move was rejected or ignored. */
+  function turn (move) {
+    if (!canAcceptInput() || !isValidMove(move)) {
+      return false
+    }
+    enqueue([move], MOVE_DURATION_MS, true)
+    return true
+  }
+
+  /**
+   * Plays twist notation, for example "R U R' U'".
+   * @throws {NotationError} when a token is unsupported (not thrown while busy)
+   * @returns {boolean} false when ignored or empty
+   */
+  function playNotation (text) {
+    if (!canAcceptInput()) {
+      return false
+    }
+    const moves = parseNotation(text)
+    if (moves.length === 0) {
+      return false
+    }
+    enqueue(moves, SEQUENCE_DURATION_MS, true)
+    return true
+  }
+
+  function shuffle () {
+    if (!canAcceptInput()) {
+      return false
+    }
+    enqueue(generateShuffle(SHUFFLE_LENGTH), SEQUENCE_DURATION_MS, true)
+    return true
+  }
+
+  function demo () {
+    return playNotation(DEMO_NOTATION)
+  }
+
+  function undo () {
+    if (!canAcceptInput() || history.length === 0) {
+      return false
+    }
+    const inverse = history.undo()
+    enqueue([inverse], MOVE_DURATION_MS, false)
+    return true
+  }
+
+  function realign () {
+    orbit.azimuth = DEFAULT_AZIMUTH
+    orbit.elevation = DEFAULT_ELEVATION
+    markCameraDirty()
+  }
+
+  function orbitBy (deltaAzimuth, deltaElevation) {
+    orbit.azimuth += deltaAzimuth
+    orbit.elevation = Math.max(
+      -ELEVATION_LIMIT,
+      Math.min(ELEVATION_LIMIT, orbit.elevation + deltaElevation)
+    )
+    markCameraDirty()
+  }
+
+  /**
+   * Raycasts from client coordinates. Returns the id, the world-space face
+   * normal (integer components) and the logical position of the hit cubelet,
+   * or null on a miss.
+   */
+  function pick (clientX, clientY) {
+    if (renderer === null) {
+      return null
+    }
+    const rect = renderer.domElement.getBoundingClientRect()
+    if (rect.width === 0 || rect.height === 0) {
+      return null
+    }
+    if (cameraDirty) {
+      updateCamera()
+    }
+    camera.updateMatrixWorld()
+    cubeGroup.updateMatrixWorld(true)
+    scratchPointer.set(
+      ((clientX - rect.left) / rect.width) * 2 - 1,
+      -((clientY - rect.top) / rect.height) * 2 + 1
+    )
+    raycaster.setFromCamera(scratchPointer, camera)
+    const hits = raycaster.intersectObjects(meshes, false)
+    for (const hit of hits) {
+      // Visibility is checked explicitly rather than relying on Raycaster.
+      if (!hit.object.visible || !hit.face) {
+        continue
+      }
+      scratchVector.copy(hit.face.normal).applyQuaternion(hit.object.quaternion)
+      const id = hit.object.userData.cubeletId
+      return {
+        id,
+        // "+ 0" converts -0 to 0.
+        normal: [
+          Math.round(scratchVector.x) + 0,
+          Math.round(scratchVector.y) + 0,
+          Math.round(scratchVector.z) + 0
+        ],
+        position: [...state[id].pos]
+      }
+    }
+    return null
+  }
+
+  function getCamera () {
+    return camera
+  }
+
+  function dispose () {
+    cancelAnimationFrame(frameId)
+    if (resizeObserver !== null) {
+      resizeObserver.disconnect()
+      resizeObserver = null
+    }
+    for (const item of disposables) {
+      item.dispose()
+    }
+    disposables.length = 0
+    entries.length = 0
+    meshes.length = 0
+    queue.length = 0
+    active = null
+    if (renderer !== null) {
+      renderer.dispose()
+      renderer = null
+    }
+  }
+
+  watch([style, highlightWhites], applyMaterials)
+  watch(filters, applyFilters, { deep: true })
+  watch([showNumbers, showFaces], applyLabels)
+
+  onMounted(() => {
+    const canvas = canvasRef.value
+    if (canvas === null || canvas === undefined) {
+      errorMessage.value = 'Canvas element is not available.'
+      return
+    }
+    try {
+      renderer = new WebGLRenderer({ canvas, antialias: true })
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO))
+      renderer.setClearColor(CLEAR_COLOR, 1)
+      scene = new Scene()
+      camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 100)
+      cubeGroup = new Group()
+      pivot = new Group()
+      cubeGroup.add(pivot)
+      scene.add(cubeGroup)
+      raycaster = new Raycaster()
+      buildCubelets()
+      applyMaterials()
+      applyFilters()
+      applyLabels()
+      resize()
+      resizeObserver = new ResizeObserver(resize)
+      resizeObserver.observe(canvas)
+      frameId = requestAnimationFrame(frame)
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error)
+      console.error('CubeLab renderer initialisation failed:', error)
+      errorMessage.value = `Renderer initialisation failed: ${reason}`
+      dispose()
+    }
+  })
+
+  onBeforeUnmount(dispose)
+
+  return {
+    style,
+    filters,
+    highlightWhites,
+    showNumbers,
+    showFaces,
+    isBusy,
+    canUndo,
+    errorMessage,
+    turn,
+    playNotation,
+    shuffle,
+    demo,
+    undo,
+    realign,
+    orbitBy,
+    pick,
+    resize,
+    getCamera
+  }
+}

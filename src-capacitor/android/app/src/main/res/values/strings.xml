@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">cubelab</string>
+    <string name="title_activity_main">cubelab</string>
+    <string name="package_name">org.avcolar.cubelab.ph</string>
+    <string name="custom_url_scheme">org.avcolar.cubelab.ph</string>
+</resources>
