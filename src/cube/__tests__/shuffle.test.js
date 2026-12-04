@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SHUFFLE_MOVE_NAMES } from '../constants.js'
 import { isValidMove } from '../notation.js'
 import { generateShuffle } from '../shuffle.js'
 
@@ -25,7 +26,7 @@ describe('generateShuffle', () => {
     expect(generateShuffle(0)).toEqual([])
   })
 
-  it('never repeats a face on consecutive moves', () => {
+  it('never repeats a move name on consecutive moves', () => {
     const random = createSeededRandom(12345)
     for (let run = 0; run < 200; run += 1) {
       const moves = generateShuffle(30, random)
@@ -33,6 +34,14 @@ describe('generateShuffle', () => {
         expect(moves[i].face).not.toBe(moves[i - 1].face)
       }
     }
+  })
+
+  it('uses only faces and middle slices, and includes a slice over a long run', () => {
+    const names = new Set(generateShuffle(500, createSeededRandom(99)).map((m) => m.face))
+    for (const name of names) {
+      expect(SHUFFLE_MOVE_NAMES).toContain(name)
+    }
+    expect(names.has('M') || names.has('E') || names.has('S')).toBe(true)
   })
 
   it('is deterministic for an identical random source', () => {

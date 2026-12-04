@@ -1,4 +1,4 @@
-import { FACE_NAMES, FACES } from './constants.js'
+import { FACE_NAMES, FACES, MOVE_SPECS, SLICE_NAMES } from './constants.js'
 
 const MIN_AXIS_LENGTH = 1e-6
 
@@ -36,7 +36,7 @@ function assertPosition (position) {
 }
 
 /**
- * Converts a swipe on a cubelet face into a face turn.
+ * Converts a swipe on a cubelet face into a face or slice turn.
  *
  * @param {Object} input
  * @param {number[]} input.normal    outward face normal touched, one non-zero component of +/-1
@@ -44,8 +44,8 @@ function assertPosition (position) {
  * @param {number[]} input.swipe     [dx, dy] in screen pixels (y grows downward)
  * @param {number[][]} input.axisScreen screen-space vectors [dx, dy] for a one-unit step along
  *   +x, +y and +z, measured at the touched face, in the same pixel space as swipe
- * @returns {{face: string, turns: number}|null} null when the swipe is zero, the projection is
- *   degenerate, or the swipe would need a middle slice
+ * @returns {{face: string, turns: number}|null} null when the swipe is zero or the
+ *   projection is degenerate. A swipe on a middle row or column returns a slice move.
  * @throws {TypeError} when normal or position is malformed
  */
 export function resolveSwipe ({ normal, position, swipe, axisScreen }) {
@@ -76,14 +76,14 @@ export function resolveSwipe ({ normal, position, swipe, axisScreen }) {
   const tangentSign = bestProjection > 0 ? 1 : -1
   const rotationAxis = 3 - normalAxis - tangentAxis
   const layerSign = position[rotationAxis]
-  if (layerSign === 0) {
-    return null
-  }
 
   // A positive rotation about +rotationAxis moves a surface point with normal n in
   // the direction (+rotationAxis x n). Choose the rotation sense that follows the swipe.
   const rotationSign = normalSign * crossSign(rotationAxis, normalAxis) * tangentSign
+  const moveName = layerSign === 0
+    ? SLICE_NAMES[rotationAxis]
+    : FACE_BY_AXIS_AND_SIGN[`${rotationAxis}:${layerSign}`]
   // Logic module convention (B7): angle about +axis = -sign * turns * 90 degrees.
-  const turns = -layerSign * rotationSign
-  return { face: FACE_BY_AXIS_AND_SIGN[`${rotationAxis}:${layerSign}`], turns }
+  const turns = -MOVE_SPECS[moveName].sign * rotationSign
+  return { face: moveName, turns }
 }

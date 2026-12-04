@@ -1,13 +1,7 @@
 <template>
-  <q-layout view="lHh Lpr lFf">
-    <q-header elevated>
-      <q-toolbar>
-        <q-toolbar-title>CubeLab</q-toolbar-title>
-      </q-toolbar>
-    </q-header>
-
+  <q-layout view="hHh lpR fFf">
     <q-page-container>
-      <q-page class="cube-page">
+      <q-page class="cube-page" :style="{ background: pageBackground }">
         <canvas ref="canvasRef" class="cube-canvas" />
         <control-panel />
       </q-page>
@@ -20,8 +14,10 @@ import { provide, ref } from 'vue'
 import ControlPanel from '../components/ControlPanel.vue'
 import { useCubeControls } from '../composables/useCubeControls.js'
 import { useCubeRenderer } from '../composables/useCubeRenderer.js'
+import { THEME, toCssColor } from '../theme.js'
 
 const canvasRef = ref(null)
+const pageBackground = toCssColor(THEME.background)
 
 const cube = useCubeRenderer(canvasRef)
 useCubeControls(canvasRef, cube)
@@ -30,7 +26,13 @@ provide('cube', cube)
 
 <style scoped>
 .cube-page {
-  position: relative;
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .cube-canvas {

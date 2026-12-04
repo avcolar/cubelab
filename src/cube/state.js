@@ -3,6 +3,8 @@ import {
   FACE_NAMES,
   FACES,
   IDENTITY,
+  MOVE_NAMES,
+  MOVE_SPECS,
   QUARTER_TURN_BASE
 } from './constants.js'
 import { isValidMove } from './notation.js'
@@ -41,9 +43,9 @@ function multiplyVector (m, v) {
   return out
 }
 
-function buildMoveMatrix (face, turns) {
-  const { axis, sign } = FACES[face]
-  // Clockwise seen from outside = -90 degrees about the outward normal.
+function buildMoveMatrix (name, turns) {
+  const { axis, sign } = MOVE_SPECS[name]
+  // A clockwise move is a rotation of -sign * 90 degrees about the +axis.
   const quarterTurns = (((-sign * turns) % 4) + 4) % 4
   let matrix = IDENTITY
   for (let i = 0; i < quarterTurns; i += 1) {
@@ -52,11 +54,11 @@ function buildMoveMatrix (face, turns) {
   return Object.freeze(matrix)
 }
 
-// Built once at module load; keys look like "U1", "U2", "U-1".
+// Built once at module load; keys look like "U1", "M2", "x-1".
 const MOVE_MATRICES = {}
-for (const face of FACE_NAMES) {
+for (const name of MOVE_NAMES) {
   for (const turns of ALLOWED_TURNS) {
-    MOVE_MATRICES[`${face}${turns}`] = buildMoveMatrix(face, turns)
+    MOVE_MATRICES[`${name}${turns}`] = buildMoveMatrix(name, turns)
   }
 }
 
@@ -86,7 +88,8 @@ export function createSolvedState () {
 }
 
 /**
- * Applies one move and returns a new state. The input is not modified.
+ * Applies one move (face, slice or whole-cube rotation) and returns a new
+ * state. The input is not modified.
  * @param {Cubelet[]} state
  * @param {{face: string, turns: number}} move
  * @returns {Cubelet[]}
@@ -95,10 +98,10 @@ export function applyMove (state, move) {
   if (!isValidMove(move)) {
     throw new TypeError(`Invalid move: ${JSON.stringify(move)}`)
   }
-  const { axis, sign } = FACES[move.face]
+  const { axis, layers } = MOVE_SPECS[move.face]
   const matrix = MOVE_MATRICES[`${move.face}${move.turns}`]
   return state.map((cubelet) => {
-    if (cubelet.pos[axis] !== sign) {
+    if (!layers.includes(cubelet.pos[axis])) {
       return cubelet
     }
     return {
@@ -131,6 +134,21 @@ export function getLayerIds (state, face) {
   }
   const { axis, sign } = FACES[face]
   return state.filter((c) => c.pos[axis] === sign).map((c) => c.id)
+}
+
+/**
+ * Returns the ids of the cubelets a move would turn: 9 for a face, 8 for a
+ * slice, 26 for a whole-cube rotation.
+ * @param {Cubelet[]} state
+ * @param {string} name any move name
+ * @returns {number[]}
+ */
+export function getMoveIds (state, name) {
+  if (!MOVE_NAMES.includes(name)) {
+    throw new TypeError(`Invalid move name: ${String(name)}`)
+  }
+  const { axis, layers } = MOVE_SPECS[name]
+  return state.filter((c) => layers.includes(c.pos[axis])).map((c) => c.id)
 }
 
 /**

@@ -20,16 +20,19 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   FACE_NAMES,
   FACES,
+  MOVE_SPECS,
   applyMove,
   createHistory,
   createSolvedState,
   generateShuffle,
   getCubeletKind,
-  getLayerIds,
+  getMoveIds,
   hasWhiteSticker,
   isValidMove,
-  parseNotation
+  parseNotation,
+  resolveOrientation
 } from '../cube/index.js'
+import { THEME } from '../theme.js'
 
 const CUBELET_SIZE = 0.96
 const HALF_SIZE = CUBELET_SIZE / 2
@@ -43,27 +46,15 @@ const MAX_PIXEL_RATIO = 2
 const ELEVATION_LIMIT = 1.45
 const DEFAULT_AZIMUTH = 0.7
 const DEFAULT_ELEVATION = 0.5
-const CLEAR_COLOR = 0x15171c
 const MOVE_DURATION_MS = 220
 const SEQUENCE_DURATION_MS = 130
 const SHUFFLE_LENGTH = 20
-const DEMO_NOTATION = "R U R' U' R' F R2 U' R' U' R U R' F'"
 
 // BoxGeometry material groups are ordered +x, -x, +y, -y, +z, -z (verify in docs).
 const BOX_FACE_ORDER = Object.freeze(['R', 'L', 'U', 'D', 'F', 'B'])
 const AXIS_KEYS = Object.freeze(['x', 'y', 'z'])
 const FILTER_KEYS = Object.freeze({ center: 'centers', edge: 'edges', corner: 'corners' })
 const VARIANTS = Object.freeze(['normal', 'dim'])
-
-const STICKER_COLORS = Object.freeze({
-  U: 0xf2f2f2,
-  D: 0xf5d000,
-  F: 0x1f9e4d,
-  B: 0x1d52b8,
-  R: 0xc8281e,
-  L: 0xf07a14
-})
-const PLASTIC_COLOR = 0x101114
 
 // Opacity and brightness per style and variant. "dim" is used by the Whites highlight.
 const STYLE_SPECS = Object.freeze({
@@ -113,11 +104,11 @@ function buildMaterialSets (track) {
       const set = {}
       for (const face of FACE_NAMES) {
         set[face] = track(
-          createFaceMaterial(STICKER_COLORS[face], level.sticker, level.shade, spec.transparent)
+          createFaceMaterial(THEME.stickers[face], level.sticker, level.shade, spec.transparent)
         )
       }
       set.plastic = track(
-        createFaceMaterial(PLASTIC_COLOR, level.plastic, level.shade, spec.transparent)
+        createFaceMaterial(THEME.plastic, level.plastic, level.shade, spec.transparent)
       )
       sets[styleName][variant] = set
     }
@@ -189,7 +180,7 @@ function createLabelPlane (planeGeometry, material, face) {
  * @param {import('vue').Ref<HTMLCanvasElement|null>} canvasRef
  */
 export function useCubeRenderer (canvasRef) {
-  // Reactive settings, bound to the UI in Stage 4.
+  // Reactive settings, bound to the UI.
   const style = ref('grid')
   const filters = reactive({ centers: true, edges: true, corners: true })
   const highlightWhites = ref(false)
@@ -303,8 +294,12 @@ export function useCubeRenderer (canvasRef) {
     const planeGeometry = track(new PlaneGeometry(LABEL_SIZE, LABEL_SIZE))
     const materialSets = buildMaterialSets(track)
     lineMaterials = {
-      grid: track(new LineBasicMaterial({ color: 0x000000 })),
-      glass: track(new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 }))
+      grid: track(new LineBasicMaterial({ color: THEME.gridLine })),
+      glass: track(new LineBasicMaterial({
+        color: THEME.glassLine,
+        transparent: true,
+        opacity: 0.45
+      }))
     }
     const numberMaterials = state.map((cubelet) => createLabelMaterial(String(cubelet.id + 1), track))
     const faceMaterials = {}
@@ -372,8 +367,8 @@ export function useCubeRenderer (canvasRef) {
 
   function startNext (now) {
     const item = queue.shift()
-    const { axis, sign } = FACES[item.move.face]
-    const ids = getLayerIds(state, item.move.face)
+    const { axis, sign } = MOVE_SPECS[item.move.face]
+    const ids = getMoveIds(state, item.move.face)
     for (const id of ids) {
       pivot.add(entries[id].mesh)
     }
@@ -443,7 +438,7 @@ export function useCubeRenderer (canvasRef) {
     return renderer !== null && !isBusy.value
   }
 
-  /** Turns one layer. Returns false when the move was rejected or ignored. */
+  /** Turns one layer or slice. Returns false when the move was rejected or ignored. */
   function turn (move) {
     if (!canAcceptInput() || !isValidMove(move)) {
       return false
@@ -453,7 +448,7 @@ export function useCubeRenderer (canvasRef) {
   }
 
   /**
-   * Plays twist notation, for example "R U R' U'".
+   * Plays twist notation, for example "R U R' U'" or "M E S x y z".
    * @throws {NotationError} when a token is unsupported (not thrown while busy)
    * @returns {boolean} false when ignored or empty
    */
@@ -477,16 +472,26 @@ export function useCubeRenderer (canvasRef) {
     return true
   }
 
-  function demo () {
-    return playNotation(DEMO_NOTATION)
-  }
-
   function undo () {
     if (!canAcceptInput() || history.length === 0) {
       return false
     }
     const inverse = history.undo()
     enqueue([inverse], MOVE_DURATION_MS, false)
+    return true
+  }
+
+  /**
+   * Rotates the whole cube as a recorded move, relative to the current camera.
+   * @param {'up'|'down'|'left'|'right'} direction
+   * @returns {boolean} false when ignored because an animation is running
+   */
+  function rotateView (direction) {
+    if (!canAcceptInput()) {
+      return false
+    }
+    const move = resolveOrientation(direction, orbit.azimuth)
+    enqueue([move], MOVE_DURATION_MS, true)
     return true
   }
 
@@ -587,7 +592,7 @@ export function useCubeRenderer (canvasRef) {
     try {
       renderer = new WebGLRenderer({ canvas, antialias: true })
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO))
-      renderer.setClearColor(CLEAR_COLOR, 1)
+      renderer.setClearColor(THEME.background, 1)
       scene = new Scene()
       camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 100)
       cubeGroup = new Group()
@@ -625,8 +630,8 @@ export function useCubeRenderer (canvasRef) {
     turn,
     playNotation,
     shuffle,
-    demo,
     undo,
+    rotateView,
     realign,
     orbitBy,
     pick,

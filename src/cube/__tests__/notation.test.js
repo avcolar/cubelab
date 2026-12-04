@@ -18,6 +18,17 @@ describe('parseNotation', () => {
     })
   }
 
+  it('parses slice and whole-cube rotation tokens', () => {
+    expect(parseNotation("M E2 S' x y2 z'")).toEqual([
+      { face: 'M', turns: 1 },
+      { face: 'E', turns: 2 },
+      { face: 'S', turns: -1 },
+      { face: 'x', turns: 1 },
+      { face: 'y', turns: 2 },
+      { face: 'z', turns: -1 }
+    ])
+  })
+
   it('parses a typical algorithm', () => {
     expect(parseNotation("R U R' U'")).toEqual([
       { face: 'R', turns: 1 },
@@ -40,7 +51,7 @@ describe('parseNotation', () => {
     expect(parseNotation('R\u2019')).toEqual([{ face: 'R', turns: -1 }])
   })
 
-  for (const bad of ['r', 'M', 'x', 'R3', "R2'", "R''", 'RU', "R'U", '1', 'R-']) {
+  for (const bad of ['r', 'm', 'X', 'R3', "R2'", "R''", 'RU', "R'U", '1', 'R-']) {
     it(`rejects "${bad}"`, () => {
       expect(() => parseNotation(bad)).toThrow(NotationError)
     })
@@ -65,6 +76,11 @@ describe('parseNotation', () => {
 describe('formatMoves', () => {
   it('round-trips a canonical string', () => {
     const text = "R U2 F' D L2 B'"
+    expect(formatMoves(parseNotation(text))).toBe(text)
+  })
+
+  it('round-trips slice and rotation tokens', () => {
+    const text = "M E2 S' x y2 z'"
     expect(formatMoves(parseNotation(text))).toBe(text)
   })
 

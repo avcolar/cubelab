@@ -1,5 +1,5 @@
 <template>
-  <div class="overlay">
+  <div class="overlay" :style="tileVars">
     <q-banner
       v-if="errorMessage !== ''"
       dense
@@ -8,31 +8,29 @@
       {{ errorMessage }}
     </q-banner>
 
-    <div class="overlay-group overlay-top">
+    <div class="group group-top">
       <q-btn
         v-for="item in styleItems"
         :key="item.value"
-        round
-        dense
+        class="tile"
+        :class="{ 'tile-on': style === item.value }"
         unelevated
-        text-color="white"
+        dense
         :icon="item.icon"
-        :color="style === item.value ? 'primary' : 'grey-9'"
         :aria-label="item.label"
         :title="item.label"
         :aria-pressed="style === item.value"
         @click="setStyle(item.value)"
       />
-      <q-separator vertical class="overlay-separator" />
+      <div class="group-gap" />
       <q-btn
         v-for="item in toggleItems"
         :key="item.key"
-        round
-        dense
+        class="tile"
+        :class="{ 'tile-on': item.isOn() }"
         unelevated
-        text-color="white"
+        dense
         :icon="item.icon"
-        :color="item.isOn() ? 'primary' : 'grey-9'"
         :aria-label="item.label"
         :title="item.label"
         :aria-pressed="item.isOn()"
@@ -40,20 +38,66 @@
       />
     </div>
 
-    <div class="overlay-group overlay-bottom">
+    <div class="nav nav-left">
       <q-btn
-        round
+        class="tile"
         unelevated
-        color="primary"
+        dense
+        icon="arrow_back"
+        aria-label="Rotate cube left"
+        title="Rotate cube left"
+        :disable="isBusy"
+        @click="rotateView('left')"
+      />
+    </div>
+
+    <div class="nav nav-right">
+      <q-btn
+        class="tile"
+        unelevated
+        dense
+        icon="arrow_upward"
+        aria-label="Rotate cube up"
+        title="Rotate cube up"
+        :disable="isBusy"
+        @click="rotateView('up')"
+      />
+      <q-btn
+        class="tile"
+        unelevated
+        dense
+        icon="arrow_forward"
+        aria-label="Rotate cube right"
+        title="Rotate cube right"
+        :disable="isBusy"
+        @click="rotateView('right')"
+      />
+      <q-btn
+        class="tile"
+        unelevated
+        dense
+        icon="arrow_downward"
+        aria-label="Rotate cube down"
+        title="Rotate cube down"
+        :disable="isBusy"
+        @click="rotateView('down')"
+      />
+    </div>
+
+    <div class="group group-bottom">
+      <q-btn
+        class="tile"
+        unelevated
+        dense
         icon="center_focus_strong"
         aria-label="Realign"
         title="Realign"
         @click="realign()"
       />
       <q-btn
-        round
+        class="tile"
         unelevated
-        color="primary"
+        dense
         icon="shuffle"
         aria-label="Shuffle"
         title="Shuffle"
@@ -61,24 +105,14 @@
         @click="shuffle()"
       />
       <q-btn
-        round
+        class="tile"
         unelevated
-        color="primary"
+        dense
         icon="undo"
         aria-label="Undo"
         title="Undo"
         :disable="!canUndo"
         @click="undo()"
-      />
-      <q-btn
-        round
-        unelevated
-        color="primary"
-        icon="play_arrow"
-        aria-label="Demo"
-        title="Demo"
-        :disable="isBusy"
-        @click="demo()"
       />
     </div>
   </div>
@@ -86,6 +120,7 @@
 
 <script setup>
 import { inject } from 'vue'
+import { THEME } from '../theme.js'
 
 const cube = inject('cube')
 if (cube === undefined) {
@@ -103,9 +138,15 @@ const {
   errorMessage,
   shuffle,
   undo,
-  demo,
-  realign
+  realign,
+  rotateView
 } = cube
+
+const tileVars = {
+  '--tile-bg': THEME.tile.background,
+  '--tile-bg-on': THEME.tile.backgroundOn,
+  '--tile-fg': THEME.tile.foreground
+}
 
 const styleItems = [
   { value: 'grid', label: 'Grid style', icon: 'grid_on' },
@@ -174,13 +215,13 @@ function setStyle (value) {
 
 .overlay-banner {
   position: absolute;
-  top: 64px;
   left: 8px;
   right: 8px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 72px);
   pointer-events: auto;
 }
 
-.overlay-group {
+.group {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -188,24 +229,53 @@ function setStyle (value) {
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   max-width: calc(100% - 16px);
-  padding: 6px 8px;
-  border-radius: 28px;
-  background: rgba(21, 23, 28, 0.72);
+}
+
+.group-top {
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+}
+
+.group-bottom {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+}
+
+.group-gap {
+  width: 8px;
+}
+
+.nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nav-left {
+  left: calc(env(safe-area-inset-left, 0px) + 8px);
+}
+
+.nav-right {
+  right: calc(env(safe-area-inset-right, 0px) + 8px);
+}
+
+.tile {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 0;
+  background: var(--tile-bg);
+  color: var(--tile-fg);
   pointer-events: auto;
 }
 
-.overlay-top {
-  top: 8px;
-}
-
-.overlay-bottom {
-  bottom: 16px;
-}
-
-.overlay-separator {
-  align-self: stretch;
-  margin: 4px 0;
+.tile-on {
+  background: var(--tile-bg-on);
+  box-shadow: inset 0 -3px 0 var(--tile-fg);
 }
 </style>

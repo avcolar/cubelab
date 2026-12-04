@@ -1,5 +1,17 @@
-/** Face names in a fixed order. */
+/** Outer face names in a fixed order. */
 export const FACE_NAMES = Object.freeze(['U', 'D', 'L', 'R', 'F', 'B'])
+
+/** Middle-layer slices, indexed by their rotation axis (0 = x, 1 = y, 2 = z). */
+export const SLICE_NAMES = Object.freeze(['M', 'E', 'S'])
+
+/** Whole-cube rotations. */
+export const ROTATION_NAMES = Object.freeze(['x', 'y', 'z'])
+
+/** Every move name accepted by the logic module. */
+export const MOVE_NAMES = Object.freeze([...FACE_NAMES, ...SLICE_NAMES, ...ROTATION_NAMES])
+
+/** Move names Shuffle may choose from (no whole-cube rotations). */
+export const SHUFFLE_MOVE_NAMES = Object.freeze([...FACE_NAMES, ...SLICE_NAMES])
 
 /** Permitted values of Move.turns: clockwise, half turn, counter-clockwise. */
 export const ALLOWED_TURNS = Object.freeze([1, 2, -1])
@@ -29,3 +41,30 @@ export const QUARTER_TURN_BASE = Object.freeze([
   Object.freeze([0, 0, 1, 0, 1, 0, -1, 0, 0]),
   Object.freeze([0, -1, 0, 1, 0, 0, 0, 0, 1])
 ])
+
+const ALL_LAYERS = [-1, 0, 1]
+
+function createMoveSpec (axis, layers, sign) {
+  return Object.freeze({ axis, layers: Object.freeze([...layers]), sign })
+}
+
+/**
+ * For each move: the rotation axis, the layer coordinates along that axis that
+ * move, and the reference sign. A clockwise move (turns = 1) is a rotation of
+ * -sign * 90 degrees about the +axis (convention B7).
+ * M follows L, E follows D, S follows F; x follows R, y follows U, z follows F.
+ */
+export const MOVE_SPECS = Object.freeze({
+  U: createMoveSpec(1, [1], 1),
+  D: createMoveSpec(1, [-1], -1),
+  L: createMoveSpec(0, [-1], -1),
+  R: createMoveSpec(0, [1], 1),
+  F: createMoveSpec(2, [1], 1),
+  B: createMoveSpec(2, [-1], -1),
+  M: createMoveSpec(0, [0], -1),
+  E: createMoveSpec(1, [0], -1),
+  S: createMoveSpec(2, [0], 1),
+  x: createMoveSpec(0, ALL_LAYERS, 1),
+  y: createMoveSpec(1, ALL_LAYERS, 1),
+  z: createMoveSpec(2, ALL_LAYERS, 1)
+})

@@ -1,7 +1,8 @@
-import { ALLOWED_TURNS, FACE_NAMES } from './constants.js'
+import { ALLOWED_TURNS, SHUFFLE_MOVE_NAMES } from './constants.js'
 
 /**
- * Generates random moves with no face repeated on consecutive moves.
+ * Generates random moves (faces and middle slices) with no move name repeated
+ * on consecutive moves.
  * @param {number} [count] number of moves, a non-negative integer
  * @param {() => number} [random] returns a value in [0, 1)
  * @returns {{face: string, turns: number}[]}
@@ -12,15 +13,15 @@ export function generateShuffle (count = 20, random = Math.random) {
     throw new TypeError('Shuffle count must be a non-negative integer.')
   }
   const moves = []
-  let previousFace = null
+  let previousName = null
   for (let i = 0; i < count; i += 1) {
-    const candidates = previousFace === null
-      ? FACE_NAMES
-      : FACE_NAMES.filter((face) => face !== previousFace)
+    const candidates = previousName === null
+      ? SHUFFLE_MOVE_NAMES
+      : SHUFFLE_MOVE_NAMES.filter((name) => name !== previousName)
     const face = candidates[Math.floor(random() * candidates.length)]
     const turns = ALLOWED_TURNS[Math.floor(random() * ALLOWED_TURNS.length)]
     moves.push({ face, turns })
-    previousFace = face
+    previousName = face
   }
   return moves
 }

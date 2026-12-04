@@ -1,4 +1,4 @@
-import { ALLOWED_TURNS, FACE_NAMES } from './constants.js'
+import { ALLOWED_TURNS, MOVE_NAMES } from './constants.js'
 
 /** Raised when a notation string contains an unsupported token. */
 export class NotationError extends Error {
@@ -9,8 +9,9 @@ export class NotationError extends Error {
   }
 }
 
-// Face letter, optionally followed by 2, an ASCII apostrophe or U+2019.
-const TOKEN_PATTERN = /^([UDLRFB])(2|'|\u2019)?$/
+// Move letter (face, slice or whole-cube rotation), optionally followed by 2,
+// an ASCII apostrophe or U+2019.
+const TOKEN_PATTERN = /^([UDLRFBMESxyz])(2|'|\u2019)?$/
 
 /**
  * @param {*} move
@@ -19,7 +20,7 @@ const TOKEN_PATTERN = /^([UDLRFB])(2|'|\u2019)?$/
 export function isValidMove (move) {
   return typeof move === 'object' &&
     move !== null &&
-    FACE_NAMES.includes(move.face) &&
+    MOVE_NAMES.includes(move.face) &&
     ALLOWED_TURNS.includes(move.turns)
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FACES } from '../constants.js'
+import { MOVE_SPECS } from '../constants.js'
 import { applyMove, createSolvedState } from '../state.js'
 import { resolveSwipe } from '../swipe.js'
 
@@ -48,6 +48,24 @@ describe('resolveSwipe: known cases', () => {
       axisScreen: frontViewAxes
     })).toEqual({ face: 'R', turns: 1 })
   })
+
+  it('swipe right on the middle row of the front face gives E', () => {
+    expect(resolveSwipe({
+      normal: [0, 0, 1],
+      position: [1, 0, 1],
+      swipe: [20, 0],
+      axisScreen: AXIS_SCREEN
+    })).toEqual({ face: 'E', turns: 1 })
+  })
+
+  it('swipe down on the middle column of the front face gives M', () => {
+    expect(resolveSwipe({
+      normal: [0, 0, 1],
+      position: [0, 0, 1],
+      swipe: [0, 20],
+      axisScreen: frontViewAxes
+    })).toEqual({ face: 'M', turns: 1 })
+  })
 })
 
 describe('resolveSwipe: rejected or unresolvable input', () => {
@@ -63,12 +81,6 @@ describe('resolveSwipe: rejected or unresolvable input', () => {
       position: [1, 1, 1],
       swipe: [20, 0],
       axisScreen: [[0, 0], [0, 0], [0, 0]]
-    })).toBeNull()
-  })
-
-  it('returns null for a swipe that needs a middle slice', () => {
-    expect(resolveSwipe({
-      normal: [0, 0, 1], position: [1, 0, 1], swipe: [20, 0], axisScreen: AXIS_SCREEN
     })).toBeNull()
   })
 
@@ -116,12 +128,10 @@ describe('resolveSwipe: direction consistency with applyMove', () => {
                 position[tangentAxis] = tangentCoord
 
                 const move = resolveSwipe({ normal, position, swipe, axisScreen: AXIS_SCREEN })
-                if (layerCoord === 0) {
-                  expect(move).toBeNull()
-                  continue
-                }
                 expect(move).not.toBeNull()
-                expect(FACES[move.face]).toEqual({ axis: rotationAxis, sign: layerCoord })
+                const spec = MOVE_SPECS[move.face]
+                expect(spec.axis).toBe(rotationAxis)
+                expect(spec.layers).toEqual([layerCoord])
 
                 const state = createSolvedState()
                 const touched = state.find((c) => c.pos.every((v, i) => v === position[i]))
