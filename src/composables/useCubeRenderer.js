@@ -12,6 +12,8 @@ import {
   PlaneGeometry,
   Raycaster,
   Scene,
+  Shape,
+  ShapeGeometry,
   Vector2,
   Vector3,
   WebGLRenderer
@@ -36,8 +38,12 @@ import { THEME } from '../theme.js'
 
 const CUBELET_SIZE = 0.96
 const HALF_SIZE = CUBELET_SIZE / 2
+const STICKER_SIZE = 0.82
+const STICKER_RADIUS = 0.14
+const STICKER_OFFSET = 0.002
+const STICKER_CURVE_SEGMENTS = 6
 const LABEL_SIZE = 0.64
-const LABEL_OFFSET = 0.004
+const LABEL_OFFSET = 0.004 // must stay larger than STICKER_OFFSET
 const LABEL_TEXTURE_SIZE = 64
 const FIELD_OF_VIEW = 40
 const BOUNDING_RADIUS = Math.sqrt(3) * 1.5
@@ -50,8 +56,6 @@ const MOVE_DURATION_MS = 220
 const SEQUENCE_DURATION_MS = 130
 const SHUFFLE_LENGTH = 20
 
-// BoxGeometry material groups are ordered +x, -x, +y, -y, +z, -z (verify in docs).
-const BOX_FACE_ORDER = Object.freeze(['R', 'L', 'U', 'D', 'F', 'B'])
 const AXIS_KEYS = Object.freeze(['x', 'y', 'z'])
 const FILTER_KEYS = Object.freeze({ center: 'centers', edge: 'edges', corner: 'corners' })
 const VARIANTS = Object.freeze(['normal', 'dim'])
@@ -80,6 +84,23 @@ function computeFitDistance (aspect) {
   return (BOUNDING_RADIUS * FIT_MARGIN) / Math.sin(Math.min(verticalHalf, horizontalHalf))
 }
 
+/** A rounded square in the XY plane, drawn counter-clockwise so it faces +z. */
+function createStickerGeometry () {
+  const h = STICKER_SIZE / 2
+  const r = STICKER_RADIUS
+  const shape = new Shape()
+  shape.moveTo(-h + r, -h)
+  shape.lineTo(h - r, -h)
+  shape.quadraticCurveTo(h, -h, h, -h + r)
+  shape.lineTo(h, h - r)
+  shape.quadraticCurveTo(h, h, h - r, h)
+  shape.lineTo(-h + r, h)
+  shape.quadraticCurveTo(-h, h, -h, h - r)
+  shape.lineTo(-h, -h + r)
+  shape.quadraticCurveTo(-h, -h, -h + r, -h)
+  return new ShapeGeometry(shape, STICKER_CURVE_SEGMENTS)
+}
+
 function createFaceMaterial (colorHex, opacity, shade, transparent) {
   const material = new MeshBasicMaterial({
     color: colorHex,
@@ -94,6 +115,7 @@ function createFaceMaterial (colorHex, opacity, shade, transparent) {
   return material
 }
 
+/** Returns sets[style][variant] = { U, D, L, R, F, B, plastic }. */
 function buildMaterialSets (track) {
   const sets = {}
   for (const styleName of Object.keys(STYLE_SPECS)) {
@@ -114,22 +136,6 @@ function buildMaterialSets (track) {
     }
   }
   return sets
-}
-
-/** Builds, for one cubelet, a six-entry material array per style and variant. */
-function buildMaterialArrays (home, materialSets) {
-  const result = {}
-  for (const styleName of Object.keys(materialSets)) {
-    result[styleName] = {}
-    for (const variant of VARIANTS) {
-      const set = materialSets[styleName][variant]
-      result[styleName][variant] = BOX_FACE_ORDER.map((face) => {
-        const { axis, sign } = FACES[face]
-        return home[axis] === sign ? set[face] : set.plastic
-      })
-    }
-  }
-  return result
 }
 
 function createLabelMaterial (text, track) {
@@ -154,11 +160,14 @@ function createLabelMaterial (text, track) {
   return track(new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }))
 }
 
-/** Creates a label plane lying just outside one face of a cubelet, in its local frame. */
-function createLabelPlane (planeGeometry, material, face) {
+/**
+ * Creates a mesh lying just outside one face of a cubelet, in its local frame.
+ * The geometry must lie in the XY plane facing +z.
+ */
+function createFacePlane (geometry, material, face, distance) {
   const { axis, sign } = FACES[face]
-  const plane = new Mesh(planeGeometry, material)
-  const offset = (HALF_SIZE + LABEL_OFFSET) * sign
+  const plane = new Mesh(geometry, material)
+  const offset = (HALF_SIZE + distance) * sign
   plane.position.set(
     axis === 0 ? offset : 0,
     axis === 1 ? offset : 0,
@@ -171,7 +180,6 @@ function createLabelPlane (planeGeometry, material, face) {
   } else if (sign < 0) {
     plane.rotation.y = Math.PI
   }
-  plane.visible = false
   return plane
 }
 
@@ -214,6 +222,7 @@ export function useCubeRenderer (canvasRef) {
   let cubeGroup = null
   let pivot = null
   let raycaster = null
+  let materialSets = null
   let lineMaterials = null
   let resizeObserver = null
   let frameId = 0
@@ -262,7 +271,11 @@ export function useCubeRenderer (canvasRef) {
     }
     for (const entry of entries) {
       const variant = highlightWhites.value && !entry.white ? 'dim' : 'normal'
-      entry.mesh.material = entry.materials[styleName][variant]
+      const set = materialSets[styleName][variant]
+      entry.mesh.material = set.plastic
+      for (const sticker of entry.stickers) {
+        sticker.mesh.material = set[sticker.face]
+      }
       entry.outline.material = lineMaterials[styleName]
     }
     needsRender = true
@@ -291,8 +304,9 @@ export function useCubeRenderer (canvasRef) {
   function buildCubelets () {
     const boxGeometry = track(new BoxGeometry(CUBELET_SIZE, CUBELET_SIZE, CUBELET_SIZE))
     const edgesGeometry = track(new EdgesGeometry(boxGeometry))
+    const stickerGeometry = track(createStickerGeometry())
     const planeGeometry = track(new PlaneGeometry(LABEL_SIZE, LABEL_SIZE))
-    const materialSets = buildMaterialSets(track)
+    materialSets = buildMaterialSets(track)
     lineMaterials = {
       grid: track(new LineBasicMaterial({ color: THEME.gridLine })),
       glass: track(new LineBasicMaterial({
@@ -308,13 +322,13 @@ export function useCubeRenderer (canvasRef) {
     }
 
     for (const cubelet of state) {
-      const materials = buildMaterialArrays(cubelet.home, materialSets)
-      const mesh = new Mesh(boxGeometry, materials.grid.normal)
+      const mesh = new Mesh(boxGeometry, materialSets.grid.normal.plastic)
       mesh.userData.cubeletId = cubelet.id
       const outline = new LineSegments(edgesGeometry, lineMaterials.grid)
       mesh.add(outline)
 
       const kind = getCubeletKind(cubelet)
+      const stickers = []
       const numberPlanes = []
       let facePlane = null
       for (const face of FACE_NAMES) {
@@ -322,11 +336,28 @@ export function useCubeRenderer (canvasRef) {
         if (cubelet.home[axis] !== sign) {
           continue
         }
-        const numberPlane = createLabelPlane(planeGeometry, numberMaterials[cubelet.id], face)
+        const stickerMesh = createFacePlane(
+          stickerGeometry,
+          materialSets.grid.normal[face],
+          face,
+          STICKER_OFFSET
+        )
+        mesh.add(stickerMesh)
+        stickers.push({ mesh: stickerMesh, face })
+
+        const numberPlane = createFacePlane(
+          planeGeometry,
+          numberMaterials[cubelet.id],
+          face,
+          LABEL_OFFSET
+        )
+        numberPlane.visible = false
         mesh.add(numberPlane)
         numberPlanes.push(numberPlane)
+
         if (kind === 'center') {
-          facePlane = createLabelPlane(planeGeometry, faceMaterials[face], face)
+          facePlane = createFacePlane(planeGeometry, faceMaterials[face], face, LABEL_OFFSET)
+          facePlane.visible = false
           mesh.add(facePlane)
         }
       }
@@ -337,7 +368,7 @@ export function useCubeRenderer (canvasRef) {
         white: hasWhiteSticker(cubelet),
         mesh,
         outline,
-        materials,
+        stickers,
         numberPlanes,
         facePlane
       }
@@ -511,9 +542,9 @@ export function useCubeRenderer (canvasRef) {
   }
 
   /**
-   * Raycasts from client coordinates. Returns the id, the world-space face
-   * normal (integer components) and the logical position of the hit cubelet,
-   * or null on a miss.
+   * Raycasts from client coordinates against the cubelet bodies. Returns the id,
+   * the world-space face normal (integer components) and the logical position of
+   * the hit cubelet, or null on a miss.
    */
   function pick (clientX, clientY) {
     if (renderer === null) {

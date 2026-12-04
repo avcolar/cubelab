@@ -4,8 +4,8 @@
  * Three.js colours are hex numbers; tile colours are CSS strings.
  */
 export const THEME = Object.freeze({
-  background: 0xf2f2f2,
-  plastic: 0x1c1c1c,
+  background: 0x121418,
+  plastic: 0x25272e,
   stickers: Object.freeze({
     U: 0xffffff,
     D: 0xffd600,
@@ -15,15 +15,15 @@ export const THEME = Object.freeze({
     L: 0xff8f00
   }),
   gridLine: 0x000000,
-  glassLine: 0x444444,
+  glassLine: 0xffffff,
   tile: Object.freeze({
-    background: 'rgba(0, 0, 0, 0.35)',
-    backgroundOn: 'rgba(0, 0, 0, 0.70)',
+    background: 'rgba(255, 255, 255, 0.14)',
+    backgroundOn: 'rgba(255, 255, 255, 0.34)',
     foreground: '#ffffff'
   })
 })
 
-/** @param {number} hex a 24-bit colour, for example 0xf2f2f2 */
+/** @param {number} hex a 24-bit colour, for example 0x121418 */
 export function toCssColor (hex) {
   return `#${hex.toString(16).padStart(6, '0')}`
 }
