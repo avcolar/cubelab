@@ -1,0 +1,104 @@
+<template>
+  <q-page class="case-page">
+    <div v-if="item === null || category === null" class="case-header">
+      <div class="case-top">
+        <glass-btn square icon="arrow_back" aria-label="Back" @click="goBack()" />
+        <div class="case-title">Case not found</div>
+      </div>
+    </div>
+
+    <template v-else>
+      <div class="case-header">
+        <div class="case-top">
+          <glass-btn square icon="arrow_back" aria-label="Back" @click="goBack()" />
+          <div class="case-title">{{ category.name }} - {{ item.name }}</div>
+        </div>
+        <div class="alg-label">Shuffle algorithm</div>
+        <div class="alg-text">{{ shuffleText }}</div>
+        <div class="alg-label">Solution</div>
+        <div class="alg-text alg-solution">{{ item.solution }}</div>
+      </div>
+
+      <div class="case-cube">
+        <cube-view :key="cubeKey" :initial-moves="initialMoves" />
+      </div>
+    </template>
+  </q-page>
+</template>
+
+<script setup>
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import CubeView from '../components/CubeView.vue'
+import GlassBtn from '../components/GlassBtn.vue'
+import { invertNotation } from '../learn/algorithm.js'
+import { getCase, getCategory } from '../learn/index.js'
+import { buildInitialMoves } from '../learn/orientation.js'
+import { crossColour } from '../learn/settings.js'
+
+const route = useRoute()
+const router = useRouter()
+
+const category = computed(() => getCategory(String(route.params.category)))
+const item = computed(() => getCase(String(route.params.category), String(route.params.caseId)))
+const shuffleText = computed(() => (item.value === null ? '' : invertNotation(item.value.solution)))
+const initialMoves = computed(() => {
+  return item.value === null ? [] : buildInitialMoves(crossColour.value, item.value.solution)
+})
+const cubeKey = computed(() => {
+  return `${route.params.category}/${route.params.caseId}/${crossColour.value}`
+})
+
+function goBack () {
+  router.push({ name: 'learn-category', params: { category: String(route.params.category) } })
+}
+</script>
+
+<style scoped>
+.case-page {
+  display: flex;
+  flex-direction: column;
+}
+
+.case-header {
+  flex: 0 0 auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px;
+}
+
+.case-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.case-title {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.alg-label {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  opacity: 0.6;
+}
+
+.alg-text {
+  margin-top: 2px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 16px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.alg-solution {
+  color: #ffd600;
+}
+
+.case-cube {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 280px;
+}
+</style>

@@ -1,7 +1,7 @@
 /**
  * PROVISIONAL colour theme. These values are placeholders and are not
  * confirmed to match any reference site. Edit this file only.
- * Three.js colours are hex numbers; tile colours are CSS strings.
+ * Three.js colours are hex numbers; glass values are CSS strings.
  */
 export const THEME = Object.freeze({
   background: 0x121418,
@@ -16,10 +16,13 @@ export const THEME = Object.freeze({
   }),
   gridLine: 0x000000,
   glassLine: 0xffffff,
-  tile: Object.freeze({
-    background: 'rgba(255, 255, 255, 0.14)',
-    backgroundOn: 'rgba(255, 255, 255, 0.34)',
-    foreground: '#ffffff'
+  glass: Object.freeze({
+    background: 'rgba(255, 255, 255, 0.12)',
+    backgroundOn: 'rgba(255, 255, 255, 0.30)',
+    border: 'rgba(255, 255, 255, 0.28)',
+    foreground: '#ffffff',
+    radius: '12px',
+    blur: '12px'
   })
 })
 

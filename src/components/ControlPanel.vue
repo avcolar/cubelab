@@ -1,5 +1,5 @@
 <template>
-  <div class="overlay" :style="tileVars">
+  <div class="overlay">
     <q-banner
       v-if="errorMessage !== ''"
       dense
@@ -8,102 +8,74 @@
       {{ errorMessage }}
     </q-banner>
 
-    <div class="nav nav-left">
-      <q-btn
-        class="tile"
-        unelevated
-        dense
-        icon="arrow_back"
-        aria-label="Rotate cube left"
-        title="Rotate cube left"
-        :disable="isBusy"
-        @click="rotateView('left')"
-      />
+    <div v-if="showNotation" class="pad pad-left">
+      <div v-for="(row, rowIndex) in leftPad" :key="rowIndex" class="pad-row">
+        <glass-btn
+          v-for="item in row"
+          :key="item.label"
+          square
+          :label="item.label"
+          :aria-label="`Turn ${item.label}`"
+          :disable="isBusy"
+          @click="turn(item.move)"
+        />
+      </div>
     </div>
 
-    <div class="nav nav-right">
-      <q-btn
-        class="tile"
-        unelevated
-        dense
-        icon="arrow_upward"
-        aria-label="Rotate cube up"
-        title="Rotate cube up"
-        :disable="isBusy"
-        @click="rotateView('up')"
-      />
-      <q-btn
-        class="tile"
-        unelevated
-        dense
-        icon="arrow_forward"
-        aria-label="Rotate cube right"
-        title="Rotate cube right"
-        :disable="isBusy"
-        @click="rotateView('right')"
-      />
-      <q-btn
-        class="tile"
-        unelevated
-        dense
-        icon="arrow_downward"
-        aria-label="Rotate cube down"
-        title="Rotate cube down"
-        :disable="isBusy"
-        @click="rotateView('down')"
-      />
+    <div v-if="showNotation" class="pad pad-right">
+      <div v-for="(row, rowIndex) in rightPad" :key="rowIndex" class="pad-row">
+        <glass-btn
+          v-for="item in row"
+          :key="item.label"
+          square
+          :label="item.label"
+          :aria-label="`Turn ${item.label}`"
+          :disable="isBusy"
+          @click="turn(item.move)"
+        />
+      </div>
     </div>
 
     <div class="group group-bottom">
-      <q-btn
-        class="tile"
-        unelevated
-        dense
+      <glass-btn
+        square
         icon="center_focus_strong"
         aria-label="Realign"
         title="Realign"
         @click="realign()"
       />
-      <q-btn
-        class="tile"
-        unelevated
-        dense
+      <glass-btn
+        square
         icon="shuffle"
         aria-label="Shuffle"
         title="Shuffle"
         :disable="isBusy"
         @click="shuffle()"
       />
-      <q-btn
-        class="tile"
-        unelevated
-        dense
+      <glass-btn
+        square
         icon="undo"
         aria-label="Undo"
         title="Undo"
         :disable="!canUndo"
         @click="undo()"
       />
-      <q-btn
-        v-for="item in labelItems"
-        :key="item.key"
-        class="tile"
-        :class="{ 'tile-on': item.isOn() }"
-        unelevated
-        dense
-        :icon="item.icon"
-        :aria-label="item.label"
-        :title="item.label"
-        :aria-pressed="item.isOn()"
-        @click="item.toggle()"
+      <glass-btn
+        square
+        icon="dialpad"
+        aria-label="Notation buttons"
+        title="Notation buttons"
+        :active="showNotation"
+        :aria-pressed="showNotation"
+        @click="showNotation = !showNotation"
       />
     </div>
   </div>
 </template>
 
 <script setup>
-import { inject } from 'vue'
-import { THEME } from '../theme.js'
+import { inject, ref } from 'vue'
+import GlassBtn from './GlassBtn.vue'
 
 const cube = inject('cube')
 if (cube === undefined) {
@@ -111,45 +83,40 @@ if (cube === undefined) {
 }
 
 const {
-  showNumbers,
-  showFaces,
   isBusy,
   canUndo,
   errorMessage,
+  turn,
   shuffle,
   undo,
-  realign,
-  rotateView
+  realign
 } = cube
 
-const tileVars = {
-  '--tile-bg': THEME.tile.background,
-  '--tile-bg-on': THEME.tile.backgroundOn,
-  '--tile-fg': THEME.tile.foreground
-}
+const showNotation = ref(true)
 
-const labelItems = [
-  {
-    key: 'numbers',
-    label: 'Numbers',
-    icon: 'tag',
-    isOn: () => showNumbers.value,
-    toggle: () => { showNumbers.value = !showNumbers.value }
-  },
-  {
-    key: 'faces',
-    label: 'Faces',
-    icon: 'text_fields',
-    isOn: () => showFaces.value,
-    toggle: () => { showFaces.value = !showFaces.value }
-  }
+const leftPad = [
+  [{ label: "U'", move: { face: 'U', turns: -1 } }],
+  [
+    { label: "L'", move: { face: 'L', turns: -1 } },
+    { label: 'L', move: { face: 'L', turns: 1 } }
+  ],
+  [{ label: 'D', move: { face: 'D', turns: 1 } }]
+]
+
+const rightPad = [
+  [{ label: 'U', move: { face: 'U', turns: 1 } }],
+  [
+    { label: 'R', move: { face: 'R', turns: 1 } },
+    { label: "R'", move: { face: 'R', turns: -1 } }
+  ],
+  [{ label: "D'", move: { face: 'D', turns: -1 } }]
 ]
 </script>
 
 <style scoped>
 .overlay {
   --tile-size: 44px;
-  --nav-gap: 8px;
+  --gap: 4px;
   --edge: 12px;
   position: absolute;
   top: 0;
@@ -175,45 +142,33 @@ const labelItems = [
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 4px;
-  max-width: calc(100% - 128px);
+  gap: var(--gap);
+  max-width: calc(100% - 16px);
 }
 
 .group-bottom {
   bottom: calc(env(safe-area-inset-bottom, 0px) + var(--edge));
 }
 
-.nav {
+.pad {
   position: absolute;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--edge) + var(--tile-size) + 8px);
   display: flex;
   flex-direction: column;
-  gap: var(--nav-gap);
+  gap: var(--gap);
 }
 
-.nav-left {
+.pad-left {
   left: calc(env(safe-area-inset-left, 0px) + 8px);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--edge) + var(--tile-size) + var(--nav-gap));
 }
 
-.nav-right {
+.pad-right {
   right: calc(env(safe-area-inset-right, 0px) + 8px);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--edge));
 }
 
-.tile {
-  width: var(--tile-size);
-  height: var(--tile-size);
-  min-width: var(--tile-size);
-  min-height: var(--tile-size);
-  padding: 0;
-  border-radius: 0;
-  background: var(--tile-bg);
-  color: var(--tile-fg);
-  pointer-events: auto;
-}
-
-.tile-on {
-  background: var(--tile-bg-on);
-  box-shadow: inset 0 -3px 0 var(--tile-fg);
+.pad-row {
+  display: flex;
+  justify-content: center;
+  gap: var(--gap);
 }
 </style>

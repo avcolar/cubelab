@@ -10,6 +10,7 @@ import {
   MeshBasicMaterial,
   PerspectiveCamera,
   PlaneGeometry,
+  Quaternion,
   Raycaster,
   Scene,
   Shape,
@@ -24,6 +25,7 @@ import {
   FACES,
   MOVE_SPECS,
   applyMove,
+  applyMoves,
   createHistory,
   createSolvedState,
   generateShuffle,
@@ -49,16 +51,30 @@ const FIELD_OF_VIEW = 40
 const BOUNDING_RADIUS = Math.sqrt(3) * 1.5
 const FIT_MARGIN = 1.1
 const MAX_PIXEL_RATIO = 2
-const ELEVATION_LIMIT = 1.45
 const DEFAULT_AZIMUTH = 0.7
 const DEFAULT_ELEVATION = 0.5
 const MOVE_DURATION_MS = 220
 const SEQUENCE_DURATION_MS = 130
 const SHUFFLE_LENGTH = 20
 
+const AXIS_X = new Vector3(1, 0, 0)
+const AXIS_Y = new Vector3(0, 1, 0)
+// Rotation of the cube that reproduces the former orbit view (azimuth, elevation)
+// with a fixed camera: first about y by -azimuth, then about x by +elevation.
+const DEFAULT_ROTATION = new Quaternion()
+  .setFromAxisAngle(AXIS_X, DEFAULT_ELEVATION)
+  .multiply(new Quaternion().setFromAxisAngle(AXIS_Y, -DEFAULT_AZIMUTH))
+
 const AXIS_KEYS = Object.freeze(['x', 'y', 'z'])
 const FILTER_KEYS = Object.freeze({ center: 'centers', edge: 'edges', corner: 'corners' })
 const VARIANTS = Object.freeze(['normal', 'dim'])
+
+// FACE_AT_INDEX[axis * 2 + (sign > 0 ? 1 : 0)] is the face name at that position.
+const FACE_AT_INDEX = []
+for (const face of FACE_NAMES) {
+  const { axis, sign } = FACES[face]
+  FACE_AT_INDEX[axis * 2 + (sign > 0 ? 1 : 0)] = face
+}
 
 // Opacity and brightness per style and variant. "dim" is used by the Whites highlight.
 const STYLE_SPECS = Object.freeze({
@@ -82,6 +98,17 @@ function computeFitDistance (aspect) {
   const verticalHalf = (FIELD_OF_VIEW * Math.PI) / 360
   const horizontalHalf = Math.atan(Math.tan(verticalHalf) * aspect)
   return (BOUNDING_RADIUS * FIT_MARGIN) / Math.sin(Math.min(verticalHalf, horizontalHalf))
+}
+
+/** Face name at a centre position such as [0, 1, 0]. */
+function faceAtPosition (position) {
+  let axis = 2
+  if (position[0] !== 0) {
+    axis = 0
+  } else if (position[1] !== 0) {
+    axis = 1
+  }
+  return FACE_AT_INDEX[axis * 2 + (position[axis] > 0 ? 1 : 0)]
 }
 
 /** A rounded square in the XY plane, drawn counter-clockwise so it faces +z. */
@@ -184,10 +211,13 @@ function createFacePlane (geometry, material, face, distance) {
 }
 
 /**
- * Three.js renderer for the cube.
+ * Three.js renderer for the cube. The camera is fixed; the cube group rotates.
  * @param {import('vue').Ref<HTMLCanvasElement|null>} canvasRef
+ * @param {{initialMoves?: {face: string, turns: number}[]}} [options]
  */
-export function useCubeRenderer (canvasRef) {
+export function useCubeRenderer (canvasRef, options = {}) {
+  const initialMoves = options.initialMoves ?? []
+
   // Reactive settings, bound to the UI.
   const style = ref('grid')
   const filters = reactive({ centers: true, edges: true, corners: true })
@@ -205,15 +235,16 @@ export function useCubeRenderer (canvasRef) {
   const entries = []
   const meshes = []
   const disposables = []
-  const orbit = {
-    azimuth: DEFAULT_AZIMUTH,
-    elevation: DEFAULT_ELEVATION,
-    distance: computeFitDistance(1)
-  }
+  const view = { distance: computeFitDistance(1) }
   // Scratch objects, allocated once and reused.
   const scratchMatrix = new Matrix4()
   const scratchVector = new Vector3()
   const scratchPointer = new Vector2()
+  const scratchQuatA = new Quaternion()
+  const scratchQuatB = new Quaternion()
+  const scratchRight = new Vector3()
+  const scratchUp = new Vector3()
+  const savedRotation = new Quaternion()
 
   let state = createSolvedState()
   let renderer = null
@@ -224,6 +255,7 @@ export function useCubeRenderer (canvasRef) {
   let raycaster = null
   let materialSets = null
   let lineMaterials = null
+  let faceMaterials = null
   let resizeObserver = null
   let frameId = 0
   let active = null
@@ -241,12 +273,7 @@ export function useCubeRenderer (canvasRef) {
   }
 
   function updateCamera () {
-    const cosElevation = Math.cos(orbit.elevation)
-    camera.position.set(
-      orbit.distance * cosElevation * Math.sin(orbit.azimuth),
-      orbit.distance * Math.sin(orbit.elevation),
-      orbit.distance * cosElevation * Math.cos(orbit.azimuth)
-    )
+    camera.position.set(0, 0, view.distance)
     camera.lookAt(0, 0, 0)
     cameraDirty = false
   }
@@ -288,7 +315,17 @@ export function useCubeRenderer (canvasRef) {
     needsRender = true
   }
 
+  /** Face labels show the face a centre currently occupies, not its original face. */
+  function refreshFaceLabels () {
+    for (const entry of entries) {
+      if (entry.facePlane !== null) {
+        entry.facePlane.material = faceMaterials[faceAtPosition(state[entry.id].pos)]
+      }
+    }
+  }
+
   function applyLabels () {
+    refreshFaceLabels()
     for (const entry of entries) {
       const hideNumbers = showFaces.value && entry.kind === 'center'
       for (const plane of entry.numberPlanes) {
@@ -316,7 +353,7 @@ export function useCubeRenderer (canvasRef) {
       }))
     }
     const numberMaterials = state.map((cubelet) => createLabelMaterial(String(cubelet.id + 1), track))
-    const faceMaterials = {}
+    faceMaterials = {}
     for (const face of FACE_NAMES) {
       faceMaterials[face] = createLabelMaterial(face, track)
     }
@@ -392,7 +429,7 @@ export function useCubeRenderer (canvasRef) {
     renderer.setSize(width, height, false)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
-    orbit.distance = computeFitDistance(camera.aspect)
+    view.distance = computeFitDistance(camera.aspect)
     markCameraDirty()
   }
 
@@ -421,6 +458,7 @@ export function useCubeRenderer (canvasRef) {
       cubeGroup.add(entries[id].mesh)
       syncEntry(entries[id], state[id])
     }
+    refreshFaceLabels()
     active = null
     isBusy.value = queue.length > 0
   }
@@ -513,38 +551,71 @@ export function useCubeRenderer (canvasRef) {
   }
 
   /**
-   * Rotates the whole cube as a recorded move, relative to the current camera.
-   * @param {'up'|'down'|'left'|'right'} direction
+   * Turns the whole cube one step as a recorded move, relative to the screen.
+   * @param {'up'|'down'|'left'|'right'} direction the side the nearest face moves toward
    * @returns {boolean} false when ignored because an animation is running
    */
   function rotateView (direction) {
     if (!canAcceptInput()) {
       return false
     }
-    const move = resolveOrientation(direction, orbit.azimuth)
+    // Screen axes expressed in cube coordinates: apply the inverse cube rotation.
+    scratchQuatA.copy(cubeGroup.quaternion).invert()
+    scratchRight.copy(AXIS_X).applyQuaternion(scratchQuatA)
+    scratchUp.copy(AXIS_Y).applyQuaternion(scratchQuatA)
+    const move = resolveOrientation(
+      direction,
+      [scratchRight.x, scratchRight.y, scratchRight.z],
+      [scratchUp.x, scratchUp.y, scratchUp.z]
+    )
     enqueue([move], MOVE_DURATION_MS, true)
     return true
   }
 
+  /** Resets the cube rotation to the default view. Cube state is untouched. */
   function realign () {
-    orbit.azimuth = DEFAULT_AZIMUTH
-    orbit.elevation = DEFAULT_ELEVATION
-    markCameraDirty()
+    cubeGroup.quaternion.copy(DEFAULT_ROTATION)
+    needsRender = true
   }
 
-  function orbitBy (deltaAzimuth, deltaElevation) {
-    orbit.azimuth += deltaAzimuth
-    orbit.elevation = Math.max(
-      -ELEVATION_LIMIT,
-      Math.min(ELEVATION_LIMIT, orbit.elevation + deltaElevation)
-    )
-    markCameraDirty()
+  /**
+   * Spins the cube freely about the screen axes, with no limit.
+   * @param {number} aroundY radians about the screen vertical axis
+   * @param {number} aroundX radians about the screen horizontal axis
+   */
+  function spinBy (aroundY, aroundX) {
+    if (cubeGroup === null) {
+      return
+    }
+    scratchQuatA.setFromAxisAngle(AXIS_Y, aroundY)
+    scratchQuatB.setFromAxisAngle(AXIS_X, aroundX)
+    cubeGroup.quaternion.premultiply(scratchQuatA).premultiply(scratchQuatB).normalize()
+    needsRender = true
+  }
+
+  function saveView () {
+    if (cubeGroup !== null) {
+      savedRotation.copy(cubeGroup.quaternion)
+    }
+  }
+
+  function restoreView () {
+    if (cubeGroup !== null) {
+      cubeGroup.quaternion.copy(savedRotation)
+      needsRender = true
+    }
+  }
+
+  /** World matrix of the cube group, for projecting cube coordinates to the screen. */
+  function getCubeMatrix () {
+    cubeGroup.updateMatrixWorld(true)
+    return cubeGroup.matrixWorld
   }
 
   /**
    * Raycasts from client coordinates against the cubelet bodies. Returns the id,
-   * the world-space face normal (integer components) and the logical position of
-   * the hit cubelet, or null on a miss.
+   * the face normal in cube coordinates (integer components) and the logical
+   * position of the hit cubelet, or null on a miss.
    */
   function pick (clientX, clientY) {
     if (renderer === null) {
@@ -604,6 +675,7 @@ export function useCubeRenderer (canvasRef) {
     meshes.length = 0
     queue.length = 0
     active = null
+    cubeGroup = null
     if (renderer !== null) {
       renderer.dispose()
       renderer = null
@@ -621,12 +693,14 @@ export function useCubeRenderer (canvasRef) {
       return
     }
     try {
+      state = applyMoves(createSolvedState(), initialMoves)
       renderer = new WebGLRenderer({ canvas, antialias: true })
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO))
       renderer.setClearColor(THEME.background, 1)
       scene = new Scene()
       camera = new PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, 100)
       cubeGroup = new Group()
+      cubeGroup.quaternion.copy(DEFAULT_ROTATION)
       pivot = new Group()
       cubeGroup.add(pivot)
       scene.add(cubeGroup)
@@ -664,7 +738,10 @@ export function useCubeRenderer (canvasRef) {
     undo,
     rotateView,
     realign,
-    orbitBy,
+    spinBy,
+    saveView,
+    restoreView,
+    getCubeMatrix,
     pick,
     resize,
     getCamera

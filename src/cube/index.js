@@ -6,7 +6,8 @@ export {
   MOVE_SPECS,
   ROTATION_NAMES,
   SHUFFLE_MOVE_NAMES,
-  SLICE_NAMES
+  SLICE_NAMES,
+  WIDE_NAMES
 } from './constants.js'
 export {
   NotationError,
@@ -29,3 +30,4 @@ export { createHistory } from './history.js'
 export { generateShuffle } from './shuffle.js'
 export { resolveSwipe } from './swipe.js'
 export { resolveOrientation } from './orientation.js'
+export { FLICK_LIMITS, classifyFlick } from './flick.js'

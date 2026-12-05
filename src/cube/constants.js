@@ -4,13 +4,21 @@ export const FACE_NAMES = Object.freeze(['U', 'D', 'L', 'R', 'F', 'B'])
 /** Middle-layer slices, indexed by their rotation axis (0 = x, 1 = y, 2 = z). */
 export const SLICE_NAMES = Object.freeze(['M', 'E', 'S'])
 
-/** Whole-cube rotations. */
+/** Whole-cube rotations, indexed by their rotation axis. */
 export const ROTATION_NAMES = Object.freeze(['x', 'y', 'z'])
 
-/** Every move name accepted by the logic module. */
-export const MOVE_NAMES = Object.freeze([...FACE_NAMES, ...SLICE_NAMES, ...ROTATION_NAMES])
+/** Wide moves: an outer face together with the adjacent middle layer. */
+export const WIDE_NAMES = Object.freeze(['u', 'd', 'l', 'r', 'f', 'b'])
 
-/** Move names Shuffle may choose from (no whole-cube rotations). */
+/** Every move name accepted by the logic module. */
+export const MOVE_NAMES = Object.freeze([
+  ...FACE_NAMES,
+  ...SLICE_NAMES,
+  ...ROTATION_NAMES,
+  ...WIDE_NAMES
+])
+
+/** Move names Shuffle may choose from (no rotations and no wide moves). */
 export const SHUFFLE_MOVE_NAMES = Object.freeze([...FACE_NAMES, ...SLICE_NAMES])
 
 /** Permitted values of Move.turns: clockwise, half turn, counter-clockwise. */
@@ -53,6 +61,8 @@ function createMoveSpec (axis, layers, sign) {
  * move, and the reference sign. A clockwise move (turns = 1) is a rotation of
  * -sign * 90 degrees about the +axis (convention B7).
  * M follows L, E follows D, S follows F; x follows R, y follows U, z follows F.
+ * A wide move turns the same way as its face: r = R M', l = L M, u = U E',
+ * d = D E, f = F S, b = B S'.
  */
 export const MOVE_SPECS = Object.freeze({
   U: createMoveSpec(1, [1], 1),
@@ -66,5 +76,11 @@ export const MOVE_SPECS = Object.freeze({
   S: createMoveSpec(2, [0], 1),
   x: createMoveSpec(0, ALL_LAYERS, 1),
   y: createMoveSpec(1, ALL_LAYERS, 1),
-  z: createMoveSpec(2, ALL_LAYERS, 1)
+  z: createMoveSpec(2, ALL_LAYERS, 1),
+  u: createMoveSpec(1, [1, 0], 1),
+  d: createMoveSpec(1, [-1, 0], -1),
+  l: createMoveSpec(0, [-1, 0], -1),
+  r: createMoveSpec(0, [1, 0], 1),
+  f: createMoveSpec(2, [1, 0], 1),
+  b: createMoveSpec(2, [-1, 0], -1)
 })

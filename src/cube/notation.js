@@ -9,9 +9,9 @@ export class NotationError extends Error {
   }
 }
 
-// Move letter (face, slice or whole-cube rotation), optionally followed by 2,
-// an ASCII apostrophe or U+2019.
-const TOKEN_PATTERN = /^([UDLRFBMESxyz])(2|'|\u2019)?$/
+// Move letter (face, slice, whole-cube rotation or wide move), optionally
+// followed by 2, an ASCII apostrophe or U+2019.
+const TOKEN_PATTERN = /^([UDLRFBMESxyzudlrfb])(2|'|\u2019)?$/
 
 /**
  * @param {*} move
