@@ -29,6 +29,35 @@ function nonZeroCount (home) {
   return home.filter((v) => v !== 0).length
 }
 
+/** Counts last-layer corners and edges that are not at their home positions, given the frame. */
+function countMoved (state, frame) {
+  let corners = 0
+  let edges = 0
+  for (const cubelet of state) {
+    const count = nonZeroCount(cubelet.home)
+    if (cubelet.home[1] !== 1 || count === 1) {
+      continue
+    }
+    const expected = multiplyVector(frame, cubelet.home)
+    const moved = cubelet.pos.some((value, index) => value !== expected[index])
+    if (moved && count === 3) {
+      corners += 1
+    } else if (moved) {
+      edges += 1
+    }
+  }
+  return { corners, edges }
+}
+
+/** A compact signature of a whole cube state, for equality checks. */
+function signature (state) {
+  return state.map((c) => `${c.pos.join()}:${c.orient.join()}`).join('|')
+}
+
+function turnsOfU (count) {
+  return Array(count).fill({ face: 'U', turns: 1 })
+}
+
 describe('PLL data', () => {
   it('has 21 cases with unique ids', () => {
     const ids = PLL_CASES.map((item) => item.id)
@@ -42,6 +71,25 @@ describe('PLL data', () => {
 
   it('Ab is the inverse of Aa', () => {
     expect(invertNotation(findCase('aa').solution)).toBe(findCase('ab').solution)
+  })
+
+  it('has no two cases that are the same case up to U turns before and after', () => {
+    const moves = PLL_CASES.map((item) => parseNotation(item.solution))
+    const results = moves.map((list) => signature(applyMoves(createSolvedState(), list)))
+    for (let i = 0; i < PLL_CASES.length; i += 1) {
+      for (let j = i + 1; j < PLL_CASES.length; j += 1) {
+        for (let before = 0; before < 4; before += 1) {
+          for (let after = 0; after < 4; after += 1) {
+            const state = applyMoves(
+              createSolvedState(),
+              [...turnsOfU(before), ...moves[i], ...turnsOfU(after)]
+            )
+            expect(signature(state), `${PLL_CASES[i].name} and ${PLL_CASES[j].name}`)
+              .not.toBe(results[j])
+          }
+        }
+      }
+    }
   })
 })
 
@@ -74,23 +122,16 @@ for (const item of PLL_CASES) {
       }
     })
 
-    it('moves the stated number of last-layer corners and edges', () => {
-      let corners = 0
-      let edges = 0
-      for (const cubelet of result) {
-        const count = nonZeroCount(cubelet.home)
-        if (cubelet.home[1] !== 1 || count === 1) {
-          continue
-        }
-        const expected = multiplyVector(frame, cubelet.home)
-        const moved = cubelet.pos.some((value, index) => value !== expected[index])
-        if (moved && count === 3) {
-          corners += 1
-        } else if (moved) {
-          edges += 1
-        }
-      }
-      expect({ corners, edges }).toEqual({ corners: item.corners, edges: item.edges })
+    // A PLL case is defined up to a final U turn (AUF), and many algorithms
+    // leave the last layer turned. U keeps its axis under the y rotations some
+    // algorithms leave behind, so U^k is valid in the algorithm's frame.
+    it('moves the stated number of last-layer corners and edges, up to a final U turn', () => {
+      const matches = [0, 1, 2, 3].some((turns) => {
+        const adjusted = applyMoves(result, Array(turns).fill({ face: 'U', turns: 1 }))
+        const counts = countMoved(adjusted, frame)
+        return counts.corners === item.corners && counts.edges === item.edges
+      })
+      expect(matches).toBe(true)
     })
   })
 }
