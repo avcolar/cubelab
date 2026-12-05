@@ -20,7 +20,11 @@
       </div>
 
       <div class="case-cube">
-        <cube-view :key="cubeKey" :initial-moves="initialMoves" />
+        <cube-view
+          :key="cubeKey"
+          :initial-moves="initialMoves"
+          :show-shuffle="false"
+        />
       </div>
     </template>
   </q-page>

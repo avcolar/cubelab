@@ -1,7 +1,7 @@
 <template>
   <div class="cube-view">
     <canvas ref="canvasRef" class="cube-canvas" />
-    <control-panel />
+    <control-panel :show-shuffle="showShuffle" />
   </div>
 </template>
 
@@ -13,7 +13,8 @@ import ControlPanel from './ControlPanel.vue'
 
 const props = defineProps({
   // Moves applied instantly at start, without animation or history. Read once.
-  initialMoves: { type: Array, default: () => [] }
+  initialMoves: { type: Array, default: () => [] },
+  showShuffle: { type: Boolean, default: true }
 })
 
 const canvasRef = ref(null)

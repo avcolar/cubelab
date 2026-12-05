@@ -45,6 +45,7 @@
         @click="realign()"
       />
       <glass-btn
+        v-if="showShuffle"
         square
         icon="shuffle"
         aria-label="Shuffle"
@@ -77,6 +78,10 @@
 import { inject, ref } from 'vue'
 import GlassBtn from './GlassBtn.vue'
 
+defineProps({
+  showShuffle: { type: Boolean, default: true }
+})
+
 const cube = inject('cube')
 if (cube === undefined) {
   throw new Error('ControlPanel requires a cube provided by an ancestor component.')
@@ -95,7 +100,10 @@ const {
 const showNotation = ref(true)
 
 const leftPad = [
-  [{ label: "U'", move: { face: 'U', turns: -1 } }],
+  [
+    { label: "U'", move: { face: 'U', turns: -1 } },
+    { label: "F'", move: { face: 'F', turns: -1 } }
+  ],
   [
     { label: "L'", move: { face: 'L', turns: -1 } },
     { label: 'L', move: { face: 'L', turns: 1 } }
@@ -104,10 +112,13 @@ const leftPad = [
 ]
 
 const rightPad = [
-  [{ label: 'U', move: { face: 'U', turns: 1 } }],
   [
-    { label: 'R', move: { face: 'R', turns: 1 } },
-    { label: "R'", move: { face: 'R', turns: -1 } }
+    { label: 'U', move: { face: 'U', turns: 1 } },
+    { label: 'F', move: { face: 'F', turns: 1 } }
+  ],
+  [
+    { label: "R'", move: { face: 'R', turns: -1 } },
+    { label: 'R', move: { face: 'R', turns: 1 } }
   ],
   [{ label: "D'", move: { face: 'D', turns: -1 } }]
 ]
@@ -160,15 +171,16 @@ const rightPad = [
 
 .pad-left {
   left: calc(env(safe-area-inset-left, 0px) + 8px);
+  align-items: flex-start;
 }
 
 .pad-right {
   right: calc(env(safe-area-inset-right, 0px) + 8px);
+  align-items: flex-end;
 }
 
 .pad-row {
   display: flex;
-  justify-content: center;
   gap: var(--gap);
 }
 </style>
