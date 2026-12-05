@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDuration } from '../../timer/duration'
+import { formatDuration } from '../duration'
 
 describe('formatDuration', () => {
   it('formats times under a minute as seconds and centiseconds', () => {
