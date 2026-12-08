@@ -12,23 +12,23 @@
         indicator-color="white"
         class="text-white"
       >
-        <q-route-tab to="/" exact name="home" icon="sports_esports" label="Play" />
-        <q-route-tab to="/timer" name="timer" icon="timer" label="Timer" />
-        <q-route-tab to="/learn" name="learn" icon="fitness_center" label="Train" />
+        <q-route-tab to="/" exact name="home" icon="sports_esports" />
+        <q-route-tab to="/timer" name="timer" icon="timer" />
+        <q-route-tab to="/learn" name="learn" icon="fitness_center" />
       </q-tabs>
     </q-footer>
   </q-layout>
 </template>
 
 <script setup>
-import { THEME, toCssColor } from '../theme.js'
+import { THEME, toCssColor } from "../theme.js";
 
 const rootVars = {
   background: toCssColor(THEME.background),
-  color: '#ffffff',
-  '--glass-bg': THEME.glass.background,
-  '--glass-border': THEME.glass.border
-}
+  color: "#ffffff",
+  "--glass-bg": THEME.glass.background,
+  "--glass-border": THEME.glass.border,
+};
 </script>
 
 <style scoped>
