@@ -401,6 +401,9 @@ export function useCubeRenderer (canvasRef, options = {}) {
 
   function frame (now) {
     frameId = 0
+    if (renderer === null) {
+      return
+    }
     advanceAnimation(now)
     advanceView(now)
     if (needsRender) {
@@ -607,6 +610,7 @@ export function useCubeRenderer (canvasRef, options = {}) {
     cubeGroup = null
     if (renderer !== null) {
       renderer.dispose()
+      renderer.forceContextLoss() // free the GL context now; remounts (Scramble) would otherwise exhaust the browser's limit
       renderer = null
     }
   }

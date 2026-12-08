@@ -38,13 +38,6 @@
 
     <div class="group group-bottom">
       <glass-btn
-        square
-        icon="center_focus_strong"
-        aria-label="Realign"
-        title="Realign"
-        @click="realign()"
-      />
-      <glass-btn
         v-if="showScramble"
         square
         icon="shuffle"
@@ -104,11 +97,10 @@ const {
   errorMessage,
   turn,
   shuffle,
-  undo,
-  realign
+  undo
 } = cube
 
-const showNotation = ref(true)
+const showNotation = ref(false)
 
 const leftPad = [
   [
