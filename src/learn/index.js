@@ -1,4 +1,5 @@
-import { CROSS_CASES } from './cross.js'
+import { F2L_CASES } from './f2l.js'
+import { OLL_CASES } from './oll.js'
 import { PLL_CASES } from './pll.js'
 
 export const CATEGORIES = Object.freeze([
@@ -6,19 +7,19 @@ export const CATEGORIES = Object.freeze([
     id: 'cross',
     name: 'CROSS',
     description: 'Solve the four edges around the first face.',
-    cases: CROSS_CASES
+    cases: []
   }),
   Object.freeze({
     id: 'f2l',
     name: 'F2L',
     description: 'Pair corners with edges and insert them.',
-    cases: Object.freeze([])
+    cases: F2L_CASES
   }),
   Object.freeze({
     id: 'oll',
     name: 'OLL',
     description: 'Make the last layer one colour.',
-    cases: Object.freeze([])
+    cases: OLL_CASES
   }),
   Object.freeze({
     id: 'pll',

@@ -154,6 +154,8 @@ export function useCubeControls (canvasRef, cube) {
         // Undo the spin made during the flick, then turn the cube one step.
         cube.restoreView()
         cube.rotateView(direction)
+      } else {
+        cube.realign() // ease back to the default view after a free drag
       }
     }
     onPointerEnd(event)

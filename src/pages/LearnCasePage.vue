@@ -24,6 +24,7 @@
           :key="cubeKey"
           :initial-moves="initialMoves"
           :show-shuffle="false"
+          :mask-mode="['cross', 'f2l'].includes(category.id) ? category.id : null"
         />
       </div>
     </template>
@@ -37,8 +38,7 @@ import CubeView from '../components/CubeView.vue'
 import GlassBtn from '../components/GlassBtn.vue'
 import { invertNotation } from '../learn/algorithm.js'
 import { getCase, getCategory } from '../learn/index.js'
-import { buildInitialMoves } from '../learn/orientation.js'
-import { crossColour } from '../learn/settings.js'
+import { buildInitialMoves } from '../learn/cross.js'
 
 const route = useRoute()
 const router = useRouter()
@@ -47,10 +47,10 @@ const category = computed(() => getCategory(String(route.params.category)))
 const item = computed(() => getCase(String(route.params.category), String(route.params.caseId)))
 const shuffleText = computed(() => (item.value === null ? '' : invertNotation(item.value.solution)))
 const initialMoves = computed(() => {
-  return item.value === null ? [] : buildInitialMoves(crossColour.value, item.value.solution)
+  return item.value === null ? [] : buildInitialMoves(item.value.solution)
 })
 const cubeKey = computed(() => {
-  return `${route.params.category}/${route.params.caseId}/${crossColour.value}`
+  return `${route.params.category}/${route.params.caseId}`
 })
 
 function goBack () {

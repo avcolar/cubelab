@@ -1,7 +1,7 @@
 <template>
   <div class="cube-view">
     <canvas ref="canvasRef" class="cube-canvas" />
-    <control-panel :show-shuffle="showShuffle" />
+    <control-panel :show-shuffle="showShuffle" :show-scramble="showScramble" @scramble="emit('scramble')" />
   </div>
 </template>
 
@@ -14,11 +14,15 @@ import ControlPanel from './ControlPanel.vue'
 const props = defineProps({
   // Moves applied instantly at start, without animation or history. Read once.
   initialMoves: { type: Array, default: () => [] },
-  showShuffle: { type: Boolean, default: true }
+  showShuffle: { type: Boolean, default: true },
+  showScramble: { type: Boolean, default: false },
+  // Learn view: 'cross' keeps only the white cross coloured, 'f2l' mutes the last layer. Read once.
+  maskMode: { type: String, default: null }
 })
 
+const emit = defineEmits(['scramble'])
 const canvasRef = ref(null)
-const cube = useCubeRenderer(canvasRef, { initialMoves: props.initialMoves })
+const cube = useCubeRenderer(canvasRef, { initialMoves: props.initialMoves, maskMode: props.maskMode })
 useCubeControls(canvasRef, cube)
 provide('cube', cube)
 </script>

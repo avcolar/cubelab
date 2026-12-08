@@ -1,7 +1,7 @@
 <template>
   <q-page class="category-page">
     <div class="category-top">
-      <glass-btn square icon="arrow_back" aria-label="Back to Learn" @click="goBack()" />
+      <glass-btn square icon="arrow_back" aria-label="Back to Train" @click="goBack()" />
       <h1 class="category-title">{{ category === null ? 'Not found' : category.name }}</h1>
     </div>
 
@@ -100,9 +100,7 @@ function openCase (caseId) {
   color: inherit;
   border: 1px solid rgba(255, 255, 255, 0.28);
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.12);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: #343840;
   cursor: pointer;
 }
 

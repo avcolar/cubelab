@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { FACES, applyMoves, createSolvedState, parseNotation } from '../../cube/index.js'
+import { applyMoves, createSolvedState, getCubeletKind, parseNotation } from '../../cube/index.js'
 import { invertMoves, invertNotation } from '../algorithm.js'
 import { CATEGORIES, getCase, getCategory, groupCases } from '../index.js'
-import { CROSS_COLOURS, buildInitialMoves, getCrossColour, orientationMoves } from '../orientation.js'
+import { generateShuffle } from '../../cube/index.js'
+import { CROSS_ORIENTATION, buildInitialMoves, isCrossCubelet, isF2lCubelet } from '../cross.js'
 
 describe('invertNotation', () => {
   it('reverses the order and inverts each move', () => {
@@ -24,26 +25,62 @@ describe('invertNotation', () => {
   })
 })
 
-describe('orientation', () => {
-  for (const colour of CROSS_COLOURS) {
-    it(`puts the ${colour.id} centre on the bottom face`, () => {
-      const state = applyMoves(createSolvedState(), orientationMoves(colour.id))
-      const home = [0, 0, 0]
-      home[FACES[colour.face].axis] = FACES[colour.face].sign
-      const centre = state.find((c) => c.home.every((v, i) => v === home[i]))
-      expect(centre.pos).toEqual([0, -1, 0])
-    })
+describe('initial moves', () => {
+  it('put the white centre on the bottom face for every category', () => {
+    for (const category of CATEGORIES) {
+      for (const item of category.cases) {
+        const state = applyMoves(createSolvedState(), buildInitialMoves(item.solution))
+        const solved = applyMoves(state, parseNotation(item.solution))
+        const white = solved.find((c) => c.home.join() === '0,1,0')
+        expect(white.pos).toEqual([0, -1, 0])
+      }
+    }
+  })
 
-    it(`${colour.id}: the shuffle followed by the solution restores the oriented cube`, () => {
-      const solution = "R U R' U'"
-      const shuffled = applyMoves(createSolvedState(), buildInitialMoves(colour.id, solution))
-      const solved = applyMoves(shuffled, parseNotation(solution))
-      expect(solved).toEqual(applyMoves(createSolvedState(), orientationMoves(colour.id)))
-    })
-  }
+  it('shuffle followed by the solution restores the oriented cube', () => {
+    const solution = "R U R' U'"
+    const shuffled = applyMoves(createSolvedState(), buildInitialMoves(solution))
+    const oriented = applyMoves(createSolvedState(), CROSS_ORIENTATION)
+    expect(applyMoves(shuffled, parseNotation(solution))).toEqual(oriented)
+  })
+})
 
-  it('rejects an unknown colour', () => {
-    expect(() => getCrossColour('pink')).toThrow(TypeError)
+describe('cross mask', () => {
+  const visible = createSolvedState().filter(isCrossCubelet)
+
+  it('picks the white centre and four edges, never a corner', () => {
+    expect(visible).toHaveLength(5)
+    expect(visible.map(getCubeletKind).sort()).toEqual(['center', 'edge', 'edge', 'edge', 'edge'])
+  })
+
+  it('has all home y === 1 and 9 visible stickers', () => {
+    expect(visible.every((c) => c.home[1] === 1)).toBe(true)
+    const stickers = visible.reduce((n, c) => n + c.home.filter((v) => v !== 0).length, 0)
+    expect(stickers).toBe(9)
+  })
+
+  it('follows the cubelets after moves', () => {
+    const moved = applyMoves(createSolvedState(), parseNotation("R U F' D2 x"))
+    expect(moved.filter(isCrossCubelet).map((c) => c.id).sort()).toEqual(visible.map((c) => c.id).sort())
+  })
+})
+
+describe('cross practice scramble', () => {
+  it('keeps the cross mask intact (5 cubelets, 9 stickers)', () => {
+    const state = applyMoves(createSolvedState(), [...CROSS_ORIENTATION, ...generateShuffle(20, Math.random, true)])
+    const visible = state.filter(isCrossCubelet)
+    expect(visible).toHaveLength(5)
+    expect(visible.reduce((n, c) => n + c.home.filter((v) => v !== 0).length, 0)).toBe(9)
+    expect(state.find((c) => c.home.join() === '0,1,0').pos).toEqual([0, -1, 0])
+  })
+})
+
+describe('f2l mask', () => {
+  it('shows the first two layers and mutes the last layer once white is on the bottom', () => {
+    const state = applyMoves(createSolvedState(), CROSS_ORIENTATION)
+    expect(state.filter(isF2lCubelet).every((c) => c.pos[1] <= 0)).toBe(true)
+    expect(state.filter((c) => !isF2lCubelet(c))).toHaveLength(9)
+    expect(state.filter((c) => !isF2lCubelet(c)).every((c) => c.pos[1] === 1)).toBe(true)
   })
 })
 
@@ -52,10 +89,10 @@ describe('categories', () => {
     expect(CATEGORIES.map((category) => category.name)).toEqual(['CROSS', 'F2L', 'OLL', 'PLL'])
   })
 
-  it('has 21 PLL cases and no OLL or F2L cases yet', () => {
+  it('has 21 PLL, 57 OLL and 41 F2L cases', () => {
     expect(getCategory('pll').cases).toHaveLength(21)
-    expect(getCategory('oll').cases).toHaveLength(0)
-    expect(getCategory('f2l').cases).toHaveLength(0)
+    expect(getCategory('oll').cases).toHaveLength(57)
+    expect(getCategory('f2l').cases).toHaveLength(41)
   })
 
   it('finds cases and returns null for unknown ids', () => {

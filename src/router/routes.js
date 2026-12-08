@@ -10,6 +10,7 @@ const routes = [
         component: () => import('../pages/LearnShell.vue'),
         children: [
           { path: '', name: 'learn', component: () => import('../pages/LearnPage.vue') },
+          { path: 'cross', name: 'learn-cross', component: () => import('../pages/LearnCrossPage.vue') },
           {
             path: ':category',
             name: 'learn-category',

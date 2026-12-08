@@ -12,9 +12,9 @@
         indicator-color="white"
         class="text-white"
       >
-        <q-route-tab to="/" exact name="home" icon="home" label="Home" />
+        <q-route-tab to="/" exact name="home" icon="sports_esports" label="Play" />
         <q-route-tab to="/timer" name="timer" icon="timer" label="Timer" />
-        <q-route-tab to="/learn" name="learn" icon="school" label="Learn" />
+        <q-route-tab to="/learn" name="learn" icon="fitness_center" label="Train" />
       </q-tabs>
     </q-footer>
   </q-layout>
@@ -27,8 +27,7 @@ const rootVars = {
   background: toCssColor(THEME.background),
   color: '#ffffff',
   '--glass-bg': THEME.glass.background,
-  '--glass-border': THEME.glass.border,
-  '--glass-blur': THEME.glass.blur
+  '--glass-border': THEME.glass.border
 }
 </script>
 
@@ -36,8 +35,6 @@ const rootVars = {
 .nav-footer {
   background: var(--glass-bg);
   border-top: 1px solid var(--glass-border);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
   padding-bottom: env(safe-area-inset-bottom, 0px);
   color: #ffffff;
 }

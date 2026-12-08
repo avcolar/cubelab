@@ -22,8 +22,7 @@ const vars = {
   '--glass-bg-on': THEME.glass.backgroundOn,
   '--glass-border': THEME.glass.border,
   '--glass-fg': THEME.glass.foreground,
-  '--glass-radius': THEME.glass.radius,
-  '--glass-blur': THEME.glass.blur
+  '--glass-radius': THEME.glass.radius
 }
 </script>
 
@@ -37,8 +36,6 @@ const vars = {
   border-radius: var(--glass-radius);
   background: var(--glass-bg);
   color: var(--glass-fg);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
-  backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 4px 12px rgba(0, 0, 0, 0.35);
   font-weight: 700;
   pointer-events: auto;

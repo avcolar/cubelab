@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { SHUFFLE_MOVE_NAMES } from '../constants.js'
+import { FACE_NAMES, SHUFFLE_MOVE_NAMES } from '../constants.js'
 import { isValidMove } from '../notation.js'
 import { generateShuffle } from '../shuffle.js'
 
@@ -12,6 +12,11 @@ function createSeededRandom (seed) {
 }
 
 describe('generateShuffle', () => {
+  it('emits only face moves when facesOnly is set', () => {
+    const moves = generateShuffle(200, Math.random, true)
+    expect(moves.every((m) => FACE_NAMES.includes(m.face))).toBe(true)
+  })
+
   it('returns the requested number of valid moves', () => {
     const moves = generateShuffle(20)
     expect(moves).toHaveLength(20)

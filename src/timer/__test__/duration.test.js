@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDuration } from '../duration'
+import { MIN_STOP_MS, formatDuration, isValidStop } from '../duration'
 
 describe('formatDuration', () => {
   it('formats times under a minute as seconds and centiseconds', () => {
@@ -21,5 +21,12 @@ describe('formatDuration', () => {
     expect(() => formatDuration(Number.NaN)).toThrow(TypeError)
     expect(() => formatDuration(Infinity)).toThrow(TypeError)
     expect(() => formatDuration('5')).toThrow(TypeError)
+  })
+})
+describe('isValidStop', () => {
+  it('rejects stops under the minimum', () => {
+    expect(isValidStop(0)).toBe(false)
+    expect(isValidStop(MIN_STOP_MS - 1)).toBe(false)
+    expect(isValidStop(MIN_STOP_MS)).toBe(true)
   })
 })

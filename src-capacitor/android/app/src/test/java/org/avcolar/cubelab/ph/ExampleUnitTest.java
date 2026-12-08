@@ -1,4 +1,4 @@
-package com.getcapacitor.myapp;
+package org.avcolar.cubelab.ph;
 
 import static org.junit.Assert.*;
 

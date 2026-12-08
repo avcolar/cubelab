@@ -1,20 +1,16 @@
 import {
   BoxGeometry,
-  CanvasTexture,
   EdgesGeometry,
   Group,
   LineBasicMaterial,
   LineSegments,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
   PerspectiveCamera,
   PlaneGeometry,
   Quaternion,
   Raycaster,
   Scene,
-  Shape,
-  ShapeGeometry,
   Vector2,
   Vector3,
   WebGLRenderer
@@ -36,24 +32,30 @@ import {
   parseNotation,
   resolveOrientation
 } from '../cube/index.js'
+import { MASK_PREDICATES } from '../learn/cross.js'
 import { THEME } from '../theme.js'
+import {
+  CUBELET_SIZE,
+  FACE_AT_INDEX,
+  FIELD_OF_VIEW,
+  STYLE_SPECS,
+  buildMaterialSets,
+  computeFitDistance,
+  createFaceMaterial,
+  createFacePlane,
+  createLabelMaterial,
+  createStickerGeometry,
+  easeInOutQuad
+} from './cubeRendererParts.js'
 
-const CUBELET_SIZE = 0.96
-const HALF_SIZE = CUBELET_SIZE / 2
-const STICKER_SIZE = 0.82
-const STICKER_RADIUS = 0.14
 const STICKER_OFFSET = 0.002
-const STICKER_CURVE_SEGMENTS = 6
 const LABEL_SIZE = 0.64
 const LABEL_OFFSET = 0.004 // must stay larger than STICKER_OFFSET
-const LABEL_TEXTURE_SIZE = 64
-const FIELD_OF_VIEW = 40
-const BOUNDING_RADIUS = Math.sqrt(3) * 1.5
-const FIT_MARGIN = 1.1
-const MAX_PIXEL_RATIO = 2
+const MAX_PIXEL_RATIO = 1.5
 const DEFAULT_AZIMUTH = 0.7
 const DEFAULT_ELEVATION = 0.5
 const MOVE_DURATION_MS = 220
+const VIEW_REALIGN_MS = 350
 const SEQUENCE_DURATION_MS = 130
 const SHUFFLE_LENGTH = 20
 
@@ -67,38 +69,7 @@ const DEFAULT_ROTATION = new Quaternion()
 
 const AXIS_KEYS = Object.freeze(['x', 'y', 'z'])
 const FILTER_KEYS = Object.freeze({ center: 'centers', edge: 'edges', corner: 'corners' })
-const VARIANTS = Object.freeze(['normal', 'dim'])
 
-// FACE_AT_INDEX[axis * 2 + (sign > 0 ? 1 : 0)] is the face name at that position.
-const FACE_AT_INDEX = []
-for (const face of FACE_NAMES) {
-  const { axis, sign } = FACES[face]
-  FACE_AT_INDEX[axis * 2 + (sign > 0 ? 1 : 0)] = face
-}
-
-// Opacity and brightness per style and variant. "dim" is used by the Whites highlight.
-const STYLE_SPECS = Object.freeze({
-  grid: {
-    transparent: false,
-    normal: { sticker: 1, plastic: 1, shade: 1 },
-    dim: { sticker: 1, plastic: 1, shade: 0.22 }
-  },
-  glass: {
-    transparent: true,
-    normal: { sticker: 0.6, plastic: 0.18, shade: 1 },
-    dim: { sticker: 0.12, plastic: 0.04, shade: 1 }
-  }
-})
-
-function easeInOutQuad (t) {
-  return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
-}
-
-function computeFitDistance (aspect) {
-  const verticalHalf = (FIELD_OF_VIEW * Math.PI) / 360
-  const horizontalHalf = Math.atan(Math.tan(verticalHalf) * aspect)
-  return (BOUNDING_RADIUS * FIT_MARGIN) / Math.sin(Math.min(verticalHalf, horizontalHalf))
-}
 
 /** Face name at a centre position such as [0, 1, 0]. */
 function faceAtPosition (position) {
@@ -111,104 +82,6 @@ function faceAtPosition (position) {
   return FACE_AT_INDEX[axis * 2 + (position[axis] > 0 ? 1 : 0)]
 }
 
-/** A rounded square in the XY plane, drawn counter-clockwise so it faces +z. */
-function createStickerGeometry () {
-  const h = STICKER_SIZE / 2
-  const r = STICKER_RADIUS
-  const shape = new Shape()
-  shape.moveTo(-h + r, -h)
-  shape.lineTo(h - r, -h)
-  shape.quadraticCurveTo(h, -h, h, -h + r)
-  shape.lineTo(h, h - r)
-  shape.quadraticCurveTo(h, h, h - r, h)
-  shape.lineTo(-h + r, h)
-  shape.quadraticCurveTo(-h, h, -h, h - r)
-  shape.lineTo(-h, -h + r)
-  shape.quadraticCurveTo(-h, -h, -h + r, -h)
-  return new ShapeGeometry(shape, STICKER_CURVE_SEGMENTS)
-}
-
-function createFaceMaterial (colorHex, opacity, shade, transparent) {
-  const material = new MeshBasicMaterial({
-    color: colorHex,
-    transparent,
-    opacity,
-    depthWrite: !transparent,
-    polygonOffset: !transparent,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 1
-  })
-  material.color.multiplyScalar(shade)
-  return material
-}
-
-/** Returns sets[style][variant] = { U, D, L, R, F, B, plastic }. */
-function buildMaterialSets (track) {
-  const sets = {}
-  for (const styleName of Object.keys(STYLE_SPECS)) {
-    const spec = STYLE_SPECS[styleName]
-    sets[styleName] = {}
-    for (const variant of VARIANTS) {
-      const level = spec[variant]
-      const set = {}
-      for (const face of FACE_NAMES) {
-        set[face] = track(
-          createFaceMaterial(THEME.stickers[face], level.sticker, level.shade, spec.transparent)
-        )
-      }
-      set.plastic = track(
-        createFaceMaterial(THEME.plastic, level.plastic, level.shade, spec.transparent)
-      )
-      sets[styleName][variant] = set
-    }
-  }
-  return sets
-}
-
-function createLabelMaterial (text, track) {
-  const canvas = document.createElement('canvas')
-  canvas.width = LABEL_TEXTURE_SIZE
-  canvas.height = LABEL_TEXTURE_SIZE
-  const context = canvas.getContext('2d')
-  if (context === null) {
-    throw new Error('2D canvas context is unavailable.')
-  }
-  const centre = LABEL_TEXTURE_SIZE / 2
-  context.font = `bold ${Math.round(LABEL_TEXTURE_SIZE * 0.62)}px sans-serif`
-  context.textAlign = 'center'
-  context.textBaseline = 'middle'
-  context.lineJoin = 'round'
-  context.lineWidth = LABEL_TEXTURE_SIZE * 0.1
-  context.strokeStyle = '#000000'
-  context.fillStyle = '#ffffff'
-  context.strokeText(text, centre, centre)
-  context.fillText(text, centre, centre)
-  const texture = track(new CanvasTexture(canvas))
-  return track(new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }))
-}
-
-/**
- * Creates a mesh lying just outside one face of a cubelet, in its local frame.
- * The geometry must lie in the XY plane facing +z.
- */
-function createFacePlane (geometry, material, face, distance) {
-  const { axis, sign } = FACES[face]
-  const plane = new Mesh(geometry, material)
-  const offset = (HALF_SIZE + distance) * sign
-  plane.position.set(
-    axis === 0 ? offset : 0,
-    axis === 1 ? offset : 0,
-    axis === 2 ? offset : 0
-  )
-  if (axis === 0) {
-    plane.rotation.y = sign * (Math.PI / 2)
-  } else if (axis === 1) {
-    plane.rotation.x = -sign * (Math.PI / 2)
-  } else if (sign < 0) {
-    plane.rotation.y = Math.PI
-  }
-  return plane
-}
 
 /**
  * Three.js renderer for the cube. The camera is fixed; the cube group rotates.
@@ -217,6 +90,7 @@ function createFacePlane (geometry, material, face, distance) {
  */
 export function useCubeRenderer (canvasRef, options = {}) {
   const initialMoves = options.initialMoves ?? []
+  const maskPredicate = MASK_PREDICATES[options.maskMode] ?? null
 
   // Reactive settings, bound to the UI.
   const style = ref('grid')
@@ -256,11 +130,16 @@ export function useCubeRenderer (canvasRef, options = {}) {
   let materialSets = null
   let lineMaterials = null
   let faceMaterials = null
+  let mutedMaterial = null
   let resizeObserver = null
   let frameId = 0
   let active = null
+  let viewAnim = null
   let needsRender = true
   let cameraDirty = true
+  let lastWidth = 0
+  let lastHeight = 0
+  let lastRatio = 0
 
   function track (item) {
     disposables.push(item)
@@ -269,7 +148,7 @@ export function useCubeRenderer (canvasRef, options = {}) {
 
   function markCameraDirty () {
     cameraDirty = true
-    needsRender = true
+    kick()
   }
 
   function updateCamera () {
@@ -304,15 +183,28 @@ export function useCubeRenderer (canvasRef, options = {}) {
         sticker.mesh.material = set[sticker.face]
       }
       entry.outline.material = lineMaterials[styleName]
+      if (maskPredicate !== null) {
+        applyMask(entry)
+      }
     }
-    needsRender = true
+    kick()
+  }
+
+  /** Learn view: normal dark body, muted stickers except on cubelets the mask mode keeps. */
+  function applyMask (entry) {
+    entry.mesh.material = materialSets.grid.normal.plastic
+    if (!entry.shown) {
+      for (const sticker of entry.stickers) {
+        sticker.mesh.material = mutedMaterial
+      }
+    }
   }
 
   function applyFilters () {
     for (const entry of entries) {
       entry.mesh.visible = filters[FILTER_KEYS[entry.kind]]
     }
-    needsRender = true
+    kick()
   }
 
   /** Face labels show the face a centre currently occupies, not its original face. */
@@ -335,7 +227,7 @@ export function useCubeRenderer (canvasRef, options = {}) {
         entry.facePlane.visible = showFaces.value
       }
     }
-    needsRender = true
+    kick()
   }
 
   function buildCubelets () {
@@ -344,6 +236,7 @@ export function useCubeRenderer (canvasRef, options = {}) {
     const stickerGeometry = track(createStickerGeometry())
     const planeGeometry = track(new PlaneGeometry(LABEL_SIZE, LABEL_SIZE))
     materialSets = buildMaterialSets(track)
+    mutedMaterial = track(createFaceMaterial(THEME.crossMuted, 1, 1, false))
     lineMaterials = {
       grid: track(new LineBasicMaterial({ color: THEME.gridLine })),
       glass: track(new LineBasicMaterial({
@@ -403,6 +296,7 @@ export function useCubeRenderer (canvasRef, options = {}) {
         id: cubelet.id,
         kind,
         white: hasWhiteSticker(cubelet),
+        shown: maskPredicate !== null && maskPredicate(cubelet),
         mesh,
         outline,
         stickers,
@@ -426,7 +320,13 @@ export function useCubeRenderer (canvasRef, options = {}) {
     if (width === 0 || height === 0) {
       return
     }
-    renderer.setSize(width, height, false)
+    const ratio = renderer.getPixelRatio()
+    if (width !== lastWidth || height !== lastHeight || ratio !== lastRatio) {
+      renderer.setSize(width, height, false)
+      lastWidth = width
+      lastHeight = height
+      lastRatio = ratio
+    }
     camera.aspect = width / height
     camera.updateProjectionMatrix()
     view.distance = computeFitDistance(camera.aspect)
@@ -478,17 +378,42 @@ export function useCubeRenderer (canvasRef, options = {}) {
     }
   }
 
-  function frame (now) {
-    frameId = requestAnimationFrame(frame)
-    advanceAnimation(now)
-    if (!needsRender) {
+  /** Eases the cube rotation back to the default view (see realign). */
+  function advanceView (now) {
+    if (viewAnim === null) {
       return
     }
-    if (cameraDirty) {
-      updateCamera()
+    const t = Math.min((now - viewAnim.startTime) / VIEW_REALIGN_MS, 1)
+    cubeGroup.quaternion.slerpQuaternions(viewAnim.from, DEFAULT_ROTATION, easeInOutQuad(t))
+    needsRender = true
+    if (t >= 1) {
+      viewAnim = null
     }
-    renderer.render(scene, camera)
-    needsRender = false
+  }
+
+  /** Requests a render and starts the frame loop if it is idle. */
+  function kick () {
+    needsRender = true
+    if (frameId === 0 && renderer !== null) {
+      frameId = requestAnimationFrame(frame)
+    }
+  }
+
+  function frame (now) {
+    frameId = 0
+    advanceAnimation(now)
+    advanceView(now)
+    if (needsRender) {
+      if (cameraDirty) {
+        updateCamera()
+      }
+      renderer.render(scene, camera)
+      needsRender = false
+    }
+    // Keep running only while a move is animating or queued.
+    if (active !== null || queue.length > 0 || viewAnim !== null) {
+      frameId = requestAnimationFrame(frame)
+    }
   }
 
   function enqueue (moves, durationMs, record) {
@@ -500,7 +425,7 @@ export function useCubeRenderer (canvasRef, options = {}) {
     }
     historyLength.value = history.length
     isBusy.value = queue.length > 0
-    needsRender = true
+    kick()
   }
 
   function canAcceptInput () {
@@ -572,10 +497,10 @@ export function useCubeRenderer (canvasRef, options = {}) {
     return true
   }
 
-  /** Resets the cube rotation to the default view. Cube state is untouched. */
+  /** Animates the cube rotation back to the default view. Cube state is untouched. */
   function realign () {
-    cubeGroup.quaternion.copy(DEFAULT_ROTATION)
-    needsRender = true
+    viewAnim = { from: cubeGroup.quaternion.clone(), startTime: performance.now() }
+    kick()
   }
 
   /**
@@ -589,20 +514,23 @@ export function useCubeRenderer (canvasRef, options = {}) {
     }
     scratchQuatA.setFromAxisAngle(AXIS_Y, aroundY)
     scratchQuatB.setFromAxisAngle(AXIS_X, aroundX)
+    viewAnim = null
     cubeGroup.quaternion.premultiply(scratchQuatA).premultiply(scratchQuatB).normalize()
-    needsRender = true
+    kick()
   }
 
   function saveView () {
     if (cubeGroup !== null) {
+      viewAnim = null
       savedRotation.copy(cubeGroup.quaternion)
     }
   }
 
   function restoreView () {
     if (cubeGroup !== null) {
+      viewAnim = null
       cubeGroup.quaternion.copy(savedRotation)
-      needsRender = true
+      kick()
     }
   }
 
@@ -663,6 +591,7 @@ export function useCubeRenderer (canvasRef, options = {}) {
 
   function dispose () {
     cancelAnimationFrame(frameId)
+    frameId = 0
     if (resizeObserver !== null) {
       resizeObserver.disconnect()
       resizeObserver = null
@@ -694,7 +623,7 @@ export function useCubeRenderer (canvasRef, options = {}) {
     }
     try {
       state = applyMoves(createSolvedState(), initialMoves)
-      renderer = new WebGLRenderer({ canvas, antialias: true })
+      renderer = new WebGLRenderer({ canvas, antialias: false })
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO))
       renderer.setClearColor(THEME.background, 1)
       scene = new Scene()
@@ -712,7 +641,7 @@ export function useCubeRenderer (canvasRef, options = {}) {
       resize()
       resizeObserver = new ResizeObserver(resize)
       resizeObserver.observe(canvas)
-      frameId = requestAnimationFrame(frame)
+      kick()
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
       console.error('CubeLab renderer initialisation failed:', error)

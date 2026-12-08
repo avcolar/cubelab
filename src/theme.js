@@ -6,6 +6,7 @@
 export const THEME = Object.freeze({
   background: 0x121418,
   plastic: 0x25272e,
+  crossMuted: 0x1b1d22,
   stickers: Object.freeze({
     U: 0xffffff,
     D: 0xffd600,
@@ -17,12 +18,11 @@ export const THEME = Object.freeze({
   gridLine: 0x000000,
   glassLine: 0xffffff,
   glass: Object.freeze({
-    background: 'rgba(255, 255, 255, 0.12)',
-    backgroundOn: 'rgba(255, 255, 255, 0.30)',
+    background: 'rgba(52, 56, 64, 0.94)',
+    backgroundOn: 'rgba(96, 102, 114, 0.96)',
     border: 'rgba(255, 255, 255, 0.28)',
     foreground: '#ffffff',
-    radius: '12px',
-    blur: '12px'
+    radius: '12px'
   })
 })
 

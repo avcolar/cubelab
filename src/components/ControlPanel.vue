@@ -45,6 +45,14 @@
         @click="realign()"
       />
       <glass-btn
+        v-if="showScramble"
+        square
+        icon="shuffle"
+        aria-label="Scramble"
+        title="Scramble"
+        @click="emit('scramble')"
+      />
+      <glass-btn
         v-if="showShuffle"
         square
         icon="shuffle"
@@ -79,8 +87,11 @@ import { inject, ref } from 'vue'
 import GlassBtn from './GlassBtn.vue'
 
 defineProps({
-  showShuffle: { type: Boolean, default: true }
+  showShuffle: { type: Boolean, default: true },
+  // Shows a button beside Realign that emits 'scramble' (the parent decides what that does).
+  showScramble: { type: Boolean, default: false }
 })
+const emit = defineEmits(['scramble'])
 
 const cube = inject('cube')
 if (cube === undefined) {

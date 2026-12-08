@@ -19,3 +19,11 @@ export function formatDuration (ms) {
   }
   return `${minutes}:${String(seconds).padStart(2, '0')}.${centis}`
 }
+
+/** A stop sooner than this after the start is treated as an accidental touch. */
+export const MIN_STOP_MS = 150
+
+/** @param {number} elapsedMs time since the timer started */
+export function isValidStop (elapsedMs) {
+  return elapsedMs >= MIN_STOP_MS
+}

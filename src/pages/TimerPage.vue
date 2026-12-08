@@ -9,7 +9,7 @@
       @contextmenu.prevent
     >
       <div class="timer-zone">
-        <div class="timer-display" :class="`timer-${phase}`">
+        <div ref="displayEl" class="timer-display" :class="`timer-${phase}`">
           {{ displayText }}
         </div>
         <div class="timer-hint">{{ hintText }}</div>
@@ -45,17 +45,19 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import GlassBtn from '../components/GlassBtn.vue'
 import { THEME, toCssColor } from '../theme.js'
-import { formatDuration } from '../timer/duration.js'
+import { formatDuration, isValidStop } from '../timer/duration.js'
+import { loadTimes, saveTimes } from '../timer/storage.js'
 
 const HOLD_MS = 300
 
 // phase: idle -> holding -> ready -> running -> settling -> idle
 const phase = ref('idle')
 const elapsedMs = ref(0)
-const times = ref([])
+const displayEl = ref(null)
+const times = ref(loadTimes())
 
 const vars = {
   '--timer-holding': toCssColor(THEME.stickers.R),
@@ -66,7 +68,7 @@ let startTime = 0
 let frameId = 0
 let holdTimer = 0
 let activePointer = null
-let nextId = 1
+let nextId = times.value.reduce((max, entry) => Math.max(max, entry.id), 0) + 1
 
 const displayText = computed(() => formatDuration(elapsedMs.value))
 const locked = computed(() => phase.value === 'running' || phase.value === 'settling')
@@ -84,7 +86,8 @@ const hintText = computed(() => {
 })
 
 function tick (now) {
-  elapsedMs.value = Math.max(0, now - startTime)
+  // Written straight to the element: no reactive state changes at 60fps.
+  displayEl.value.textContent = formatDuration(Math.max(0, now - startTime))
   frameId = requestAnimationFrame(tick)
 }
 
@@ -128,6 +131,9 @@ function onPointerDown (event) {
     return
   }
   if (phase.value === 'running') {
+    if (!isValidStop(performance.now() - startTime)) {
+      return // too soon after the start: accidental touch
+    }
     activePointer = event.pointerId
     capture(event)
     stopTimer()
@@ -173,6 +179,8 @@ function onPointerCancel (event) {
     phase.value = 'idle'
   }
 }
+
+watch(times, (value) => saveTimes(value), { deep: true })
 
 function clearTimes () {
   times.value = []

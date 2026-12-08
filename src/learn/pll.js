@@ -1,9 +1,7 @@
 /**
- * The 21 PLL cases. Names and move sequences are from
- * https://cubeathon.com/algorithms/pll (used at the project owner's request and
- * on their responsibility; see that site's terms). Algorithms are written for the
- * last layer on top. `corners` and `edges` are the number of last-layer pieces
- * each algorithm moves; the tests check them, and the first-two-layers and
+ * The 21 PLL cases. PLL names and move sequences are standard speedcubing
+ * notation. Algorithms are written for the last layer on top. `corners` and
+ * `edges` are the number of last-layer pieces each algorithm moves; the tests check them, and the first-two-layers and
  * orientation invariants, against the cube logic.
  */
 export const PLL_CASES = Object.freeze([

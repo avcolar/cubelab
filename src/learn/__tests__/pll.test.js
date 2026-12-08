@@ -2,31 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { applyMoves, createSolvedState, parseNotation } from '../../cube/index.js'
 import { invertNotation } from '../algorithm.js'
 import { PLL_CASES } from '../pll.js'
+import { multiplyMatrices, multiplyVector, nonZeroCount, signature, transpose, turnsOfU } from './helpers.js'
 
 function findCase (id) {
   return PLL_CASES.find((item) => item.id === id)
-}
-
-function multiplyVector (m, v) {
-  return [0, 1, 2].map((row) => m[row * 3] * v[0] + m[row * 3 + 1] * v[1] + m[row * 3 + 2] * v[2] + 0)
-}
-
-function multiplyMatrices (a, b) {
-  const out = []
-  for (let row = 0; row < 3; row += 1) {
-    for (let col = 0; col < 3; col += 1) {
-      out.push(a[row * 3] * b[col] + a[row * 3 + 1] * b[3 + col] + a[row * 3 + 2] * b[6 + col] + 0)
-    }
-  }
-  return out
-}
-
-function transpose (m) {
-  return [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]]
-}
-
-function nonZeroCount (home) {
-  return home.filter((v) => v !== 0).length
 }
 
 /** Counts last-layer corners and edges that are not at their home positions, given the frame. */
@@ -47,15 +26,6 @@ function countMoved (state, frame) {
     }
   }
   return { corners, edges }
-}
-
-/** A compact signature of a whole cube state, for equality checks. */
-function signature (state) {
-  return state.map((c) => `${c.pos.join()}:${c.orient.join()}`).join('|')
-}
-
-function turnsOfU (count) {
-  return Array(count).fill({ face: 'U', turns: 1 })
 }
 
 describe('PLL data', () => {

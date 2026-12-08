@@ -1,32 +1,19 @@
-# cubelab (cubelab)
+# CubeLab
 
-A Quasar Project
+A 3x3 Rubik's cube simulator, solve timer and CFOP trainer (CROSS and PLL cases),
+built with Quasar, Vue 3 and three.js. It runs in the browser and as an Android app via Capacitor.
 
-## Install the dependencies
+## Setup
+
 ```bash
-yarn
-# or
 npm install
 ```
 
-### Start the app in development mode (hot-code reloading, error reporting, etc.)
+## Commands
+
 ```bash
-quasar dev
+npm run dev     # development server (quasar dev)
+npm run build   # production build (quasar build)
+npm test        # unit tests (vitest)
+npm run lint    # eslint
 ```
-
-
-### Lint the files
-```bash
-yarn lint
-# or
-npm run lint
-```
-
-
-### Build the app for production
-```bash
-quasar build
-```
-
-### Customize the configuration
-See [Configuring quasar.config.js](https://v2.quasar.dev/quasar-cli-vite/quasar-config-js).
