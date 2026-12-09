@@ -130,6 +130,23 @@ describe('groupCases', () => {
     expect(groups[0].name).toBe('')
   })
 })
+
+describe('F2L groups', () => {
+  it('has the six groups in display order, covering all 41 cases in array order', () => {
+    const groups = groupCases(getCategory('f2l').cases)
+    expect(groups.map((g) => g.name)).toEqual([
+      'Ready-to-Insert / Free Pairs',
+      'Disconnected Pairs in the Top Layer',
+      'Connected Pairs (Top Layer)',
+      'Corner in Slot, Edge on Top',
+      'Edge in Slot, Corner on Top',
+      'Both Pieces in Slots'
+    ])
+    expect(groups.reduce((sum, g) => sum + g.cases.length, 0)).toBe(41)
+    expect(groups.flatMap((g) => g.cases.map((c) => c.id))).toEqual(getCategory('f2l').cases.map((c) => c.id))
+  })
+})
+
 describe('getAdjacentCases', () => {
   it('has no previous at the first case and no next at the last', () => {
     expect(getAdjacentCases('pll', 'ua')).toEqual({ previous: null, next: 'ub' })

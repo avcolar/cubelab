@@ -36,7 +36,10 @@ const rootVars = {
   background: var(--glass-bg);
   border-top: 1px solid var(--glass-border);
   color: #ffffff;
-  /* The Android WebView already sits above the system nav bar; Quasar's own safe-area padding would add a second gap. */
-  --q-safe-area-inset-bottom: 0px;
+  /* Use env() only. Capacitor SystemBars: in passthrough mode (WebView >= 139 and
+     viewport-fit=cover) env() is the real nav-bar height; otherwise it pads the decor
+     view and zeroes env(), so env() adapts to both. Quasar's default reads the injected
+     --safe-area-inset-bottom, which caused the old double gap, so bypass it. */
+  --q-safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
 }
 </style>

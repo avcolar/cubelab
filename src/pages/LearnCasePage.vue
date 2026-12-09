@@ -21,10 +21,12 @@
 
       <div class="case-cube">
         <cube-view
-          :key="cubeKey"
+          :key="`${cubeKey}#${resetCount}`"
           :initial-moves="initialMoves"
           :show-shuffle="false"
+          show-reset
           :mask-mode="['cross', 'f2l'].includes(category.id) ? category.id : null"
+          @reset="resetCount += 1"
         />
         <glass-btn
           class="case-nav case-nav-prev"
@@ -50,7 +52,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CubeView from '../components/CubeView.vue'
 import GlassBtn from '../components/GlassBtn.vue'
@@ -58,6 +60,7 @@ import { invertNotation } from '../learn/algorithm.js'
 import { getAdjacentCases, getCase, getCategory } from '../learn/index.js'
 import { buildInitialMoves } from '../learn/cross.js'
 
+const resetCount = ref(0)
 const route = useRoute()
 const router = useRouter()
 

@@ -1,7 +1,11 @@
 <template>
   <div class="cube-view">
     <canvas ref="canvasRef" class="cube-canvas" />
-    <control-panel :show-shuffle="showShuffle" :show-scramble="showScramble" @scramble="emit('scramble')" />
+    <control-panel :show-shuffle="showShuffle" :show-scramble="showScramble"
+      :show-reset="showReset"
+      @scramble="emit('scramble')"
+      @reset="emit('reset')"
+    />
   </div>
 </template>
 
@@ -16,11 +20,12 @@ const props = defineProps({
   initialMoves: { type: Array, default: () => [] },
   showShuffle: { type: Boolean, default: true },
   showScramble: { type: Boolean, default: false },
+  showReset: { type: Boolean, default: false },
   // Learn view: 'cross' keeps only the white cross coloured, 'f2l' mutes the last layer. Read once.
   maskMode: { type: String, default: null }
 })
 
-const emit = defineEmits(['scramble'])
+const emit = defineEmits(['scramble', 'reset'])
 const canvasRef = ref(null)
 const cube = useCubeRenderer(canvasRef, { initialMoves: props.initialMoves, maskMode: props.maskMode })
 useCubeControls(canvasRef, cube)

@@ -32,6 +32,7 @@ import {
   parseNotation,
   resolveOrientation
 } from '../cube/index.js'
+import { nearestView } from '../cube/viewSnap.js'
 import { MASK_PREDICATES } from '../learn/cross.js'
 import { THEME } from '../theme.js'
 import {
@@ -378,13 +379,13 @@ export function useCubeRenderer (canvasRef, options = {}) {
     }
   }
 
-  /** Eases the cube rotation back to the default view (see realign). */
+  /** Eases the cube rotation to the nearest symmetric view (see realign). */
   function advanceView (now) {
     if (viewAnim === null) {
       return
     }
     const t = Math.min((now - viewAnim.startTime) / VIEW_REALIGN_MS, 1)
-    cubeGroup.quaternion.slerpQuaternions(viewAnim.from, DEFAULT_ROTATION, easeInOutQuad(t))
+    cubeGroup.quaternion.slerpQuaternions(viewAnim.from, viewAnim.to, easeInOutQuad(t))
     needsRender = true
     if (t >= 1) {
       viewAnim = null
@@ -500,9 +501,10 @@ export function useCubeRenderer (canvasRef, options = {}) {
     return true
   }
 
-  /** Animates the cube rotation back to the default view. Cube state is untouched. */
+  /** Animates the cube rotation to the nearest of the 24 symmetric views. Cube state is untouched. */
   function realign () {
-    viewAnim = { from: cubeGroup.quaternion.clone(), startTime: performance.now() }
+    const from = cubeGroup.quaternion.clone()
+    viewAnim = { from, to: nearestView(from, DEFAULT_ROTATION), startTime: performance.now() }
     kick()
   }
 

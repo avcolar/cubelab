@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { applyMoves, createSolvedState, parseNotation } from '../../cube/index.js'
 import { CROSS_ORIENTATION, buildInitialMoves } from '../cross.js'
 import { F2L_CASES } from '../f2l.js'
+import { classifyF2l } from './f2lGroup.js'
 import { nonZeroCount, signature, turnsOfU } from './helpers.js'
 
 // Slot corner positions in the z2 frame (white on the bottom), as [x, z].
@@ -24,6 +25,12 @@ describe('F2L data', () => {
     for (const item of F2L_CASES) {
       expect(Object.keys(SLOTS)).toContain(item.slot)
       expect(() => parseNotation(item.solution)).not.toThrow()
+    }
+  })
+
+  it('labels every case with the group computed from its setup state', () => {
+    for (const item of F2L_CASES) {
+      expect(item.group, item.id).toBe(classifyF2l(item.solution, item.slot))
     }
   })
 

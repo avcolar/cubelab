@@ -71,6 +71,14 @@
         :aria-pressed="showNotation"
         @click="showNotation = !showNotation"
       />
+      <glass-btn
+        v-if="showReset"
+        square
+        icon="restart_alt"
+        aria-label="Reset"
+        title="Reset"
+        @click="emit('reset')"
+      />
     </div>
   </div>
 </template>
@@ -82,9 +90,11 @@ import GlassBtn from './GlassBtn.vue'
 defineProps({
   showShuffle: { type: Boolean, default: true },
   // Shows a button beside Realign that emits 'scramble' (the parent decides what that does).
-  showScramble: { type: Boolean, default: false }
+  showScramble: { type: Boolean, default: false },
+  // Shows a button after the notation toggle that emits 'reset' (the parent decides what that does).
+  showReset: { type: Boolean, default: false }
 })
-const emit = defineEmits(['scramble'])
+const emit = defineEmits(['scramble', 'reset'])
 
 const cube = inject('cube')
 if (cube === undefined) {

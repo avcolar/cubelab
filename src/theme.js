@@ -18,8 +18,8 @@ export const THEME = Object.freeze({
   gridLine: 0x000000,
   glassLine: 0xffffff,
   glass: Object.freeze({
-    background: 'rgba(52, 56, 64, 0.94)',
-    backgroundOn: 'rgba(96, 102, 114, 0.96)',
+    background: '#343840',
+    backgroundOn: '#606672',
     border: 'rgba(255, 255, 255, 0.28)',
     foreground: '#ffffff',
     radius: '12px'
