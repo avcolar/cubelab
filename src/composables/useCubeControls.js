@@ -150,7 +150,9 @@ export function useCubeControls (canvasRef, cube) {
         dy: event.clientY - gesture.startY,
         durationMs: event.timeStamp - gesture.startTime
       })
-      if (direction !== null && !cube.isBusy.value) {
+      if (cube.freeLook.value) {
+        // Free look: leave the cube where the drag ended.
+      } else if (direction !== null && !cube.isBusy.value) {
         // Undo the spin made during the flick, then turn the cube one step.
         cube.restoreView()
         cube.rotateView(direction)

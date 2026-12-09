@@ -150,17 +150,17 @@ describe('F2L groups', () => {
 describe('getAdjacentCases', () => {
   it('has no previous at the first case and no next at the last', () => {
     expect(getAdjacentCases('pll', 'ua')).toEqual({ previous: null, next: 'ub' })
-    expect(getAdjacentCases('oll', 'oll-01').previous).toBeNull()
-    const last = getAdjacentCases('oll', 'oll-27')
+    expect(getAdjacentCases('oll', 'oll-21').previous).toBeNull()
+    const last = getAdjacentCases('oll', 'oll-20')
     expect(last.next).toBeNull()
-    expect(last.previous).not.toBeNull()
+    expect(last.previous).toBe('oll-19')
   })
 
   it('links a middle case to both neighbours', () => {
     expect(getAdjacentCases('oll', 'oll-02')).toEqual({ previous: 'oll-01', next: 'oll-03' })
   })
 
-  it('follows the grouped order, not the raw array order', () => {
+  it('follows the shape-group display order', () => {
     expect(getAdjacentCases('oll', 'oll-04').next).toBe('oll-17')
     expect(getAdjacentCases('oll', 'oll-17').previous).toBe('oll-04')
   })

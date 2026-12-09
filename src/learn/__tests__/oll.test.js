@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyMoves, createSolvedState, parseNotation } from '../../cube/index.js'
 import { buildInitialMoves } from '../cross.js'
+import { groupCases } from '../index.js'
 import { OLL_CASES } from '../oll.js'
 import { multiplyVector, nonZeroCount, turnsOfU } from './helpers.js'
 
@@ -19,6 +20,38 @@ function pattern (state) {
 const isOriented = (state) => state.filter(isLastLayerPiece).every((c) => c.orient[4] === -1)
 
 describe('OLL data', () => {
+  it('has the 14 shape groups in display order, contiguous in the array', () => {
+    const groups = groupCases(OLL_CASES)
+    expect(groups.map((g) => [g.name, g.cases.length])).toEqual([
+      ['All Edges Oriented (Cross)', 7],
+      ['T-Shapes', 2],
+      ['Squares', 2],
+      ['C-Shapes', 2],
+      ['W-Shapes', 2],
+      ['Corners Oriented', 2],
+      ['P-Shapes', 4],
+      ['I-Shapes', 4],
+      ['Fish Shapes', 4],
+      ['Knight Move Shapes', 4],
+      ['Awkward Shapes', 4],
+      ['Small L-Shapes', 6],
+      ['Lightning Bolts', 6],
+      ['Dot Cases', 8]
+    ])
+    expect(groups.flatMap((g) => g.cases.map((c) => c.id))).toEqual(OLL_CASES.map((c) => c.id))
+  })
+
+  it('has edge counts that fit each group', () => {
+    const edgesUp = (item) => {
+      const state = applyMoves(createSolvedState(), buildInitialMoves(item.solution))
+      return state.filter((c) => isLastLayerPiece(c) && nonZeroCount(c.home) === 2 && c.orient[4] === -1).length
+    }
+    const expected = { 'All Edges Oriented (Cross)': 4, 'Dot Cases': 0 }
+    for (const item of OLL_CASES) {
+      expect(edgesUp(item), item.name).toBe(expected[item.group] ?? 2)
+    }
+  })
+
   it('has unique ids and solutions that parse', () => {
     const ids = OLL_CASES.map((item) => item.id)
     expect(new Set(ids).size).toBe(ids.length)

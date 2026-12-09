@@ -32,7 +32,6 @@ import {
   parseNotation,
   resolveOrientation
 } from '../cube/index.js'
-import { nearestView } from '../cube/viewSnap.js'
 import { MASK_PREDICATES } from '../learn/cross.js'
 import { THEME } from '../theme.js'
 import {
@@ -98,6 +97,8 @@ export function useCubeRenderer (canvasRef, options = {}) {
   const filters = reactive({ centers: true, edges: true, corners: true })
   const highlightWhites = ref(false)
   const showNumbers = ref(false)
+  // Free look: drags spin the cube without easing back to the default view afterwards.
+  const freeLook = ref(false)
   const showFaces = ref(false)
   const isBusy = ref(false)
   const historyLength = ref(0)
@@ -385,7 +386,7 @@ export function useCubeRenderer (canvasRef, options = {}) {
       return
     }
     const t = Math.min((now - viewAnim.startTime) / VIEW_REALIGN_MS, 1)
-    cubeGroup.quaternion.slerpQuaternions(viewAnim.from, viewAnim.to, easeInOutQuad(t))
+    cubeGroup.quaternion.slerpQuaternions(viewAnim.from, DEFAULT_ROTATION, easeInOutQuad(t))
     needsRender = true
     if (t >= 1) {
       viewAnim = null
@@ -501,10 +502,9 @@ export function useCubeRenderer (canvasRef, options = {}) {
     return true
   }
 
-  /** Animates the cube rotation to the nearest of the 24 symmetric views. Cube state is untouched. */
+  /** Animates the cube rotation back to the default view. Cube state is untouched. */
   function realign () {
-    const from = cubeGroup.quaternion.clone()
-    viewAnim = { from, to: nearestView(from, DEFAULT_ROTATION), startTime: performance.now() }
+    viewAnim = { from: cubeGroup.quaternion.clone(), startTime: performance.now() }
     kick()
   }
 
@@ -620,6 +620,11 @@ export function useCubeRenderer (canvasRef, options = {}) {
   watch([style, highlightWhites], applyMaterials)
   watch(filters, applyFilters, { deep: true })
   watch([showNumbers, showFaces], applyLabels)
+  watch(freeLook, (on) => {
+    if (!on && cubeGroup !== null) {
+      realign()
+    }
+  })
 
   onMounted(() => {
     const canvas = canvasRef.value
@@ -662,6 +667,7 @@ export function useCubeRenderer (canvasRef, options = {}) {
     style,
     filters,
     highlightWhites,
+    freeLook,
     showNumbers,
     showFaces,
     isBusy,

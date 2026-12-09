@@ -56,6 +56,15 @@
       />
       <glass-btn
         square
+        icon="3d_rotation"
+        aria-label="Free look"
+        title="Free look"
+        :active="freeLook"
+        :aria-pressed="freeLook"
+        @click="freeLook = !freeLook"
+      />
+      <glass-btn
+        square
         icon="undo"
         aria-label="Undo"
         title="Undo"
@@ -104,6 +113,7 @@ if (cube === undefined) {
 const {
   isBusy,
   canUndo,
+  freeLook,
   errorMessage,
   turn,
   shuffle,
