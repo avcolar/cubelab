@@ -62,3 +62,19 @@ export function groupCases (cases) {
   }
   return groups
 }
+/**
+ * Neighbouring case ids in the order shown on the category page (grouped order).
+ * @returns {{previous: string|null, next: string|null}|null} null for an unknown category or case
+ */
+export function getAdjacentCases (categoryId, caseId) {
+  const category = getCategory(categoryId)
+  if (category === null) {
+    return null
+  }
+  const ids = groupCases(category.cases).flatMap((group) => group.cases.map((item) => item.id))
+  const index = ids.indexOf(caseId)
+  if (index === -1) {
+    return null
+  }
+  return { previous: ids[index - 1] ?? null, next: ids[index + 1] ?? null }
+}

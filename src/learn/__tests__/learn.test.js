@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyMoves, createSolvedState, getCubeletKind, parseNotation } from '../../cube/index.js'
 import { invertMoves, invertNotation } from '../algorithm.js'
-import { CATEGORIES, getCase, getCategory, groupCases } from '../index.js'
+import { CATEGORIES, getCase, getAdjacentCases, getCategory, groupCases } from '../index.js'
 import { generateShuffle } from '../../cube/index.js'
 import { CROSS_ORIENTATION, buildInitialMoves, isCrossCubelet, isF2lCubelet } from '../cross.js'
 
@@ -128,5 +128,38 @@ describe('groupCases', () => {
     const groups = groupCases([{ id: 'a' }, { id: 'b' }])
     expect(groups).toHaveLength(1)
     expect(groups[0].name).toBe('')
+  })
+})
+describe('getAdjacentCases', () => {
+  it('has no previous at the first case and no next at the last', () => {
+    expect(getAdjacentCases('pll', 'ua')).toEqual({ previous: null, next: 'ub' })
+    expect(getAdjacentCases('oll', 'oll-01').previous).toBeNull()
+    const last = getAdjacentCases('oll', 'oll-27')
+    expect(last.next).toBeNull()
+    expect(last.previous).not.toBeNull()
+  })
+
+  it('links a middle case to both neighbours', () => {
+    expect(getAdjacentCases('oll', 'oll-02')).toEqual({ previous: 'oll-01', next: 'oll-03' })
+  })
+
+  it('follows the grouped order, not the raw array order', () => {
+    expect(getAdjacentCases('oll', 'oll-04').next).toBe('oll-17')
+    expect(getAdjacentCases('oll', 'oll-17').previous).toBe('oll-04')
+  })
+
+  it('returns null for an unknown category or case', () => {
+    expect(getAdjacentCases('nope', 'oll-01')).toBeNull()
+    expect(getAdjacentCases('oll', 'nope')).toBeNull()
+    expect(getAdjacentCases('cross', 'anything')).toBeNull()
+  })
+
+  it('matches the flattened groupCases order for every category', () => {
+    for (const category of CATEGORIES) {
+      const ids = groupCases(category.cases).flatMap((group) => group.cases.map((item) => item.id))
+      ids.forEach((id, i) => {
+        expect(getAdjacentCases(category.id, id)).toEqual({ previous: ids[i - 1] ?? null, next: ids[i + 1] ?? null })
+      })
+    }
   })
 })

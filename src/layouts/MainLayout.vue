@@ -35,7 +35,8 @@ const rootVars = {
 .nav-footer {
   background: var(--glass-bg);
   border-top: 1px solid var(--glass-border);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
   color: #ffffff;
+  /* The Android WebView already sits above the system nav bar; Quasar's own safe-area padding would add a second gap. */
+  --q-safe-area-inset-bottom: 0px;
 }
 </style>

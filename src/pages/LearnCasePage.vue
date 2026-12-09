@@ -26,6 +26,24 @@
           :show-shuffle="false"
           :mask-mode="['cross', 'f2l'].includes(category.id) ? category.id : null"
         />
+        <glass-btn
+          class="case-nav case-nav-prev"
+          square
+          icon="chevron_left"
+          aria-label="Previous case"
+          title="Previous case"
+          :disable="adjacent.previous === null"
+          @click="goTo(adjacent.previous)"
+        />
+        <glass-btn
+          class="case-nav case-nav-next"
+          square
+          icon="chevron_right"
+          aria-label="Next case"
+          title="Next case"
+          :disable="adjacent.next === null"
+          @click="goTo(adjacent.next)"
+        />
       </div>
     </template>
   </q-page>
@@ -37,7 +55,7 @@ import { useRoute, useRouter } from 'vue-router'
 import CubeView from '../components/CubeView.vue'
 import GlassBtn from '../components/GlassBtn.vue'
 import { invertNotation } from '../learn/algorithm.js'
-import { getCase, getCategory } from '../learn/index.js'
+import { getAdjacentCases, getCase, getCategory } from '../learn/index.js'
 import { buildInitialMoves } from '../learn/cross.js'
 
 const route = useRoute()
@@ -49,9 +67,16 @@ const shuffleText = computed(() => (item.value === null ? '' : invertNotation(it
 const initialMoves = computed(() => {
   return item.value === null ? [] : buildInitialMoves(item.value.solution)
 })
+const adjacent = computed(() => {
+  return getAdjacentCases(String(route.params.category), String(route.params.caseId)) ?? { previous: null, next: null }
+})
 const cubeKey = computed(() => {
   return `${route.params.category}/${route.params.caseId}`
 })
+
+function goTo (caseId) {
+  router.replace({ name: 'learn-case', params: { category: String(route.params.category), caseId } })
+}
 
 function goBack () {
   router.push({ name: 'learn-category', params: { category: String(route.params.category) } })
@@ -104,5 +129,20 @@ function goBack () {
   position: relative;
   flex: 1 1 0;
   min-height: 280px;
+}
+
+.case-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+}
+
+.case-nav-prev {
+  left: calc(env(safe-area-inset-left, 0px) + 8px);
+}
+
+.case-nav-next {
+  right: calc(env(safe-area-inset-right, 0px) + 8px);
 }
 </style>
