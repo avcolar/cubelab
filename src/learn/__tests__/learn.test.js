@@ -48,15 +48,15 @@ describe('initial moves', () => {
 describe('cross mask', () => {
   const visible = createSolvedState().filter(isCrossCubelet)
 
-  it('picks the white centre and four edges, never a corner', () => {
-    expect(visible).toHaveLength(5)
-    expect(visible.map(getCubeletKind).sort()).toEqual(['center', 'edge', 'edge', 'edge', 'edge'])
+  it('picks all six centres and the four white edges, never a corner', () => {
+    expect(visible).toHaveLength(10)
+    expect(visible.map(getCubeletKind).sort()).toEqual(['center', 'center', 'center', 'center', 'center', 'center', 'edge', 'edge', 'edge', 'edge'])
   })
 
-  it('has all home y === 1 and 9 visible stickers', () => {
-    expect(visible.every((c) => c.home[1] === 1)).toBe(true)
+  it('has 14 visible stickers; everything except centres has home y === 1', () => {
+    expect(visible.every((c) => c.home[1] === 1 || getCubeletKind(c) === 'center')).toBe(true)
     const stickers = visible.reduce((n, c) => n + c.home.filter((v) => v !== 0).length, 0)
-    expect(stickers).toBe(9)
+    expect(stickers).toBe(14)
   })
 
   it('follows the cubelets after moves', () => {
@@ -66,11 +66,11 @@ describe('cross mask', () => {
 })
 
 describe('cross practice scramble', () => {
-  it('keeps the cross mask intact (5 cubelets, 9 stickers)', () => {
+  it('keeps the cross mask intact (10 cubelets, 14 stickers)', () => {
     const state = applyMoves(createSolvedState(), [...CROSS_ORIENTATION, ...generateShuffle(20, Math.random, true)])
     const visible = state.filter(isCrossCubelet)
-    expect(visible).toHaveLength(5)
-    expect(visible.reduce((n, c) => n + c.home.filter((v) => v !== 0).length, 0)).toBe(9)
+    expect(visible).toHaveLength(10)
+    expect(visible.reduce((n, c) => n + c.home.filter((v) => v !== 0).length, 0)).toBe(14)
     expect(state.find((c) => c.home.join() === '0,1,0').pos).toEqual([0, -1, 0])
   })
 })
@@ -144,6 +144,22 @@ describe('F2L groups', () => {
     ])
     expect(groups.reduce((sum, g) => sum + g.cases.length, 0)).toBe(41)
     expect(groups.flatMap((g) => g.cases.map((c) => c.id))).toEqual(getCategory('f2l').cases.map((c) => c.id))
+  })
+})
+
+describe('case names', () => {
+  it('are non-empty and unique within each category', () => {
+    for (const category of CATEGORIES) {
+      const names = category.cases.map((item) => item.name)
+      expect(names.every((name) => typeof name === 'string' && name !== '')).toBe(true)
+      expect(new Set(names).size).toBe(names.length)
+    }
+  })
+
+  it('use the pattern name', () => {
+    expect(getCase('oll', 'oll-21').name).toBe('H')
+    expect(getCase('oll', 'oll-33').name).toBe('T-Shape 1')
+    expect(getCase('f2l', 'f2l-21').name).toBe('Ready Pair 1')
   })
 })
 

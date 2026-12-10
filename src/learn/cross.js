@@ -19,7 +19,8 @@ export function buildInitialMoves (solution) {
  * @param {{home: number[]}} cubelet
  */
 export function isCrossCubelet (cubelet) {
-  return cubelet.home[1] === 1 && getCubeletKind(cubelet) !== 'corner'
+  const kind = getCubeletKind(cubelet)
+  return kind === 'center' || (cubelet.home[1] === 1 && kind === 'edge')
 }
 
 /**

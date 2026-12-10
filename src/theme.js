@@ -7,6 +7,7 @@ export const THEME = Object.freeze({
   background: 0x121418,
   plastic: 0x25272e,
   crossMuted: 0x1b1d22,
+  patternMuted: 0x8a8f98,
   stickers: Object.freeze({
     U: 0xffffff,
     D: 0xffd600,

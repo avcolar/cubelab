@@ -15,18 +15,19 @@
 
       <div v-for="group in groups" :key="group.name" class="case-group">
         <div v-if="group.name !== ''" class="group-name">{{ group.name }}</div>
-        <div class="case-grid">
-          <button
-            v-for="item in group.cases"
-            :key="item.id"
-            type="button"
-            class="case-card"
-            @click="openCase(item.id)"
-          >
-            <div class="case-name">{{ item.name }}</div>
-            <div v-if="item.description" class="case-text">{{ item.description }}</div>
-          </button>
-        </div>
+        <button
+          v-for="item in group.cases"
+          :key="item.id"
+          type="button"
+          class="case-row"
+          @click="openCase(item.id)"
+        >
+          <case-pattern class="case-pattern" :category-id="category.id" :case-item="item" />
+          <span class="case-info">
+            <span class="case-name">{{ item.name }}</span>
+            <span class="case-alg">{{ item.solution }}</span>
+          </span>
+        </button>
       </div>
     </template>
   </q-page>
@@ -35,6 +36,7 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import CasePattern from '../components/CasePattern.vue'
 import GlassBtn from '../components/GlassBtn.vue'
 import { getCategory, groupCases } from '../learn/index.js'
 
@@ -88,30 +90,47 @@ function openCase (caseId) {
   opacity: 0.7;
 }
 
-.case-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+.case-row {
+  display: flex;
+  align-items: center;
   gap: 12px;
-}
-
-.case-card {
-  padding: 14px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 4px;
   text-align: left;
   color: inherit;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  border-radius: 12px;
-  background: #343840;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+  background: transparent;
   cursor: pointer;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 84px;
+}
+
+.case-row:active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.case-pattern {
+  flex: 0 0 72px;
+}
+
+.case-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .case-name {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
 }
 
-.case-text {
-  margin-top: 4px;
-  font-size: 13px;
-  opacity: 0.75;
+.case-alg {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 14px;
+  color: #ffd600;
+  overflow-wrap: anywhere;
 }
 </style>
