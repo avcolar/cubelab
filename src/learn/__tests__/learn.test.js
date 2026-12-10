@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyMoves, createSolvedState, getCubeletKind, parseNotation } from '../../cube/index.js'
-import { invertMoves, invertNotation } from '../algorithm.js'
+import { invertMoves, invertNotation, prettyAlgorithm } from '../algorithm.js'
 import { CATEGORIES, getCase, getAdjacentCases, getCategory, groupCases } from '../index.js'
 import { generateShuffle } from '../../cube/index.js'
 import { CROSS_ORIENTATION, buildInitialMoves, isCrossCubelet, isF2lCubelet } from '../cross.js'
@@ -194,5 +194,14 @@ describe('getAdjacentCases', () => {
         expect(getAdjacentCases(category.id, id)).toEqual({ previous: ids[i - 1] ?? null, next: ids[i + 1] ?? null })
       })
     }
+  })
+})
+
+describe('prettyAlgorithm', () => {
+  it('brackets sexy moves and sledgehammers, collapsing repeats', () => {
+    expect(prettyAlgorithm("R U R' U' R U R' U' R' F R F'")).toBe("(R U R' U')x2 [R' F R F']")
+    expect(prettyAlgorithm("F R U R' U' F'")).toBe("F (R U R' U') F'")
+    expect(prettyAlgorithm("R U2 R'")).toBe("R U2 R'")
+    expect(prettyAlgorithm("F R' F' R U R U' R'")).toBe("[F R' F' R] (U R U' R')")
   })
 })

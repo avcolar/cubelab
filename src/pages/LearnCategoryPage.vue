@@ -25,7 +25,7 @@
           <case-pattern class="case-pattern" :category-id="category.id" :case-item="item" />
           <span class="case-info">
             <span class="case-name">{{ item.name }}</span>
-            <span class="case-alg">{{ item.solution }}</span>
+            <span class="case-alg">{{ prettyAlgorithm(item.solution) }}</span>
           </span>
         </button>
       </div>
@@ -39,6 +39,7 @@ import { useRoute, useRouter } from 'vue-router'
 import CasePattern from '../components/CasePattern.vue'
 import GlassBtn from '../components/GlassBtn.vue'
 import { getCategory, groupCases } from '../learn/index.js'
+import { prettyAlgorithm } from '../learn/algorithm.js'
 
 const route = useRoute()
 const router = useRouter()

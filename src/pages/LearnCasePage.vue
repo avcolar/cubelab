@@ -16,7 +16,7 @@
         <div class="alg-label">Shuffle algorithm</div>
         <div class="alg-text">{{ shuffleText }}</div>
         <div class="alg-label">Solution</div>
-        <div class="alg-text alg-solution">{{ item.solution }}</div>
+        <div class="alg-text alg-solution">{{ prettyAlgorithm(item.solution) }}</div>
       </div>
 
       <div class="case-cube">
@@ -56,7 +56,7 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CubeView from '../components/CubeView.vue'
 import GlassBtn from '../components/GlassBtn.vue'
-import { invertNotation } from '../learn/algorithm.js'
+import { invertNotation, prettyAlgorithm } from '../learn/algorithm.js'
 import { getAdjacentCases, getCase, getCategory } from '../learn/index.js'
 import { buildInitialMoves } from '../learn/cross.js'
 
