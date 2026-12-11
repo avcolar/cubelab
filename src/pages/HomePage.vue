@@ -6,6 +6,8 @@
 
 <script setup>
 import CubeView from '../components/CubeView.vue'
+
+defineOptions({ name: 'HomePage' })
 </script>
 
 <style scoped>

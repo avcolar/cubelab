@@ -98,7 +98,15 @@ export function buildMaterialSets (track) {
   return sets
 }
 
-export function createLabelMaterial (text, track) {
+// Shared across renderer instances so remounts skip canvas redraws. Never disposed:
+// a disposed texture would be re-uploaded lazily, but keeping it avoids the churn.
+const labelMaterials = new Map()
+
+export function createLabelMaterial (text) {
+  const cached = labelMaterials.get(text)
+  if (cached !== undefined) {
+    return cached
+  }
   const canvas = document.createElement('canvas')
   canvas.width = LABEL_TEXTURE_SIZE
   canvas.height = LABEL_TEXTURE_SIZE
@@ -116,8 +124,10 @@ export function createLabelMaterial (text, track) {
   context.fillStyle = '#ffffff'
   context.strokeText(text, centre, centre)
   context.fillText(text, centre, centre)
-  const texture = track(new CanvasTexture(canvas))
-  return track(new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false }))
+  const texture = new CanvasTexture(canvas)
+  const material = new MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false })
+  labelMaterials.set(text, material)
+  return material
 }
 
 /**

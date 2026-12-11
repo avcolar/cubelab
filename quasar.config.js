@@ -6,7 +6,7 @@ import { defineConfig } from '#q-app/wrappers'
 export default defineConfig((/* ctx */) => {
   return {
     // https://v2.quasar.dev/quasar-cli-vite/prefetch-feature
-    // preFetch: true,
+    preFetch: false, // ponytail: preFetch is SSR-only data prefetch; no preFetch hooks here, so nothing to enable
 
     // app boot file (/src/boot)
     // --> boot files are part of "main.js"

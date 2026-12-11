@@ -15,7 +15,7 @@ import {
   Vector3,
   WebGLRenderer
 } from 'three'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   FACE_NAMES,
   FACES,
@@ -247,10 +247,10 @@ export function useCubeRenderer (canvasRef, options = {}) {
         opacity: 0.45
       }))
     }
-    const numberMaterials = state.map((cubelet) => createLabelMaterial(String(cubelet.id + 1), track))
+    const numberMaterials = state.map((cubelet) => createLabelMaterial(String(cubelet.id + 1)))
     faceMaterials = {}
     for (const face of FACE_NAMES) {
-      faceMaterials[face] = createLabelMaterial(face, track)
+      faceMaterials[face] = createLabelMaterial(face)
     }
 
     for (const cubelet of state) {
@@ -333,6 +333,30 @@ export function useCubeRenderer (canvasRef, options = {}) {
     camera.updateProjectionMatrix()
     view.distance = computeFitDistance(camera.aspect)
     markCameraDirty()
+  }
+
+  /** Replaces the cube state instantly: solved, then moves. Clears queue and history. */
+  function setState (moves) {
+    if (renderer === null) {
+      return
+    }
+    if (active !== null) {
+      pivot.rotation.set(0, 0, 0)
+      for (const id of active.ids) {
+        cubeGroup.add(entries[id].mesh)
+      }
+      active = null
+    }
+    queue.length = 0
+    history.clear()
+    historyLength.value = 0
+    isBusy.value = false
+    state = applyMoves(createSolvedState(), moves)
+    for (const entry of entries) {
+      syncEntry(entry, state[entry.id])
+    }
+    refreshFaceLabels()
+    kick()
   }
 
   function startNext (now) {
@@ -652,6 +676,12 @@ export function useCubeRenderer (canvasRef, options = {}) {
       resize()
       resizeObserver = new ResizeObserver(resize)
       resizeObserver.observe(canvas)
+      // Mobile browsers drop the GL context when hidden/backgrounded; three restores it, we must repaint.
+      canvas.addEventListener('webglcontextlost', (event) => event.preventDefault())
+      canvas.addEventListener('webglcontextrestored', () => {
+        resize()
+        kick()
+      })
       kick()
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error)
@@ -659,6 +689,12 @@ export function useCubeRenderer (canvasRef, options = {}) {
       errorMessage.value = `Renderer initialisation failed: ${reason}`
       dispose()
     }
+  })
+
+  // Pages kept alive by <keep-alive> return with a stale canvas size.
+  onActivated(() => {
+    resize()
+    kick()
   })
 
   onBeforeUnmount(dispose)
@@ -674,6 +710,7 @@ export function useCubeRenderer (canvasRef, options = {}) {
     canUndo,
     errorMessage,
     turn,
+    setState,
     playNotation,
     shuffle,
     undo,

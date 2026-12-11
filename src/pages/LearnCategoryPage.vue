@@ -108,6 +108,11 @@ function openCase (caseId) {
   contain-intrinsic-size: auto 84px;
 }
 
+.case-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 84px;
+}
+
 .case-row:active {
   background: rgba(255, 255, 255, 0.1);
 }

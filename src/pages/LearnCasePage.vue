@@ -22,12 +22,11 @@
 
       <div class="case-cube">
         <cube-view
-          :key="`${cubeKey}#${resetCount}`"
+          :key="category.id"
           :initial-moves="initialMoves"
           :show-shuffle="false"
           show-reset
           :mask-mode="['cross', 'f2l'].includes(category.id) ? category.id : null"
-          @reset="resetCount += 1"
         />
         <glass-btn
           class="case-nav case-nav-prev"
@@ -53,7 +52,7 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CubeView from '../components/CubeView.vue'
 import CasePattern from '../components/CasePattern.vue'
@@ -62,7 +61,6 @@ import { invertNotation, prettyAlgorithm } from '../learn/algorithm.js'
 import { getAdjacentCases, getCase, getCategory } from '../learn/index.js'
 import { buildInitialMoves } from '../learn/cross.js'
 
-const resetCount = ref(0)
 const route = useRoute()
 const router = useRouter()
 
@@ -75,9 +73,6 @@ const initialMoves = computed(() => {
 const showThumb = computed(() => ['oll', 'pll'].includes(String(route.params.category)))
 const adjacent = computed(() => {
   return getAdjacentCases(String(route.params.category), String(route.params.caseId)) ?? { previous: null, next: null }
-})
-const cubeKey = computed(() => {
-  return `${route.params.category}/${route.params.caseId}`
 })
 
 function goTo (caseId) {

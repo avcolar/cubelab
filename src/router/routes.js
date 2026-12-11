@@ -1,25 +1,35 @@
+// Static imports: app is bundled locally, and lazy chunks added a delay on every first tab switch.
+import MainLayout from '../layouts/MainLayout.vue'
+import HomePage from '../pages/HomePage.vue'
+import TimerPage from '../pages/TimerPage.vue'
+import LearnShell from '../pages/LearnShell.vue'
+import LearnPage from '../pages/LearnPage.vue'
+import LearnCrossPage from '../pages/LearnCrossPage.vue'
+import LearnCategoryPage from '../pages/LearnCategoryPage.vue'
+import LearnCasePage from '../pages/LearnCasePage.vue'
+
 const routes = [
   {
     path: '/',
-    component: () => import('../layouts/MainLayout.vue'),
+    component: MainLayout,
     children: [
-      { path: '', name: 'home', component: () => import('../pages/HomePage.vue') },
-      { path: 'timer', name: 'timer', component: () => import('../pages/TimerPage.vue') },
+      { path: '', name: 'home', component: HomePage },
+      { path: 'timer', name: 'timer', component: TimerPage },
       {
         path: 'learn',
-        component: () => import('../pages/LearnShell.vue'),
+        component: LearnShell,
         children: [
-          { path: '', name: 'learn', component: () => import('../pages/LearnPage.vue') },
-          { path: 'cross', name: 'learn-cross', component: () => import('../pages/LearnCrossPage.vue') },
+          { path: '', name: 'learn', component: LearnPage },
+          { path: 'cross', name: 'learn-cross', component: LearnCrossPage },
           {
             path: ':category',
             name: 'learn-category',
-            component: () => import('../pages/LearnCategoryPage.vue')
+            component: LearnCategoryPage
           },
           {
             path: ':category/:caseId',
             name: 'learn-case',
-            component: () => import('../pages/LearnCasePage.vue')
+            component: LearnCasePage
           }
         ]
       }

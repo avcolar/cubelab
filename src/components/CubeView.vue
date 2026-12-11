@@ -4,19 +4,19 @@
     <control-panel :show-shuffle="showShuffle" :show-scramble="showScramble"
       :show-reset="showReset"
       @scramble="emit('scramble')"
-      @reset="emit('reset')"
+      @reset="onReset"
     />
   </div>
 </template>
 
 <script setup>
-import { provide, ref } from 'vue'
+import { provide, ref, watch } from 'vue'
 import { useCubeControls } from '../composables/useCubeControls.js'
 import { useCubeRenderer } from '../composables/useCubeRenderer.js'
 import ControlPanel from './ControlPanel.vue'
 
 const props = defineProps({
-  // Moves applied instantly at start, without animation or history. Read once.
+  // Moves applied instantly, without animation or history. Re-applied when the array changes.
   initialMoves: { type: Array, default: () => [] },
   showShuffle: { type: Boolean, default: true },
   showScramble: { type: Boolean, default: false },
@@ -30,6 +30,13 @@ const canvasRef = ref(null)
 const cube = useCubeRenderer(canvasRef, { initialMoves: props.initialMoves, maskMode: props.maskMode })
 useCubeControls(canvasRef, cube)
 provide('cube', cube)
+watch(() => props.initialMoves, (moves) => cube.setState(moves))
+
+function onReset () {
+  cube.setState(props.initialMoves)
+  cube.realign()
+  emit('reset')
+}
 </script>
 
 <style scoped>

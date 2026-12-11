@@ -1,7 +1,11 @@
 <template>
   <q-layout view="hHh lpR fFf" class="app-root" :style="rootVars">
     <q-page-container>
-      <router-view />
+      <router-view v-slot="{ Component }">
+        <keep-alive include="HomePage">
+          <component :is="Component" />
+        </keep-alive>
+      </router-view>
     </q-page-container>
 
     <q-footer class="nav-footer">
@@ -11,9 +15,9 @@
         active-color="white"
         class="text-white"
       >
-        <q-route-tab to="/" exact name="home" :icon="icon('/', 'sports_esports')" />
-        <q-route-tab to="/timer" name="timer" :icon="icon('/timer', 'timer')" />
-        <q-route-tab to="/learn" name="learn" :icon="icon('/learn', 'fitness_center')" />
+        <q-route-tab :ripple="false" to="/" exact name="home" :icon="icon('/', 'sports_esports')" />
+        <q-route-tab :ripple="false" to="/timer" name="timer" :icon="icon('/timer', 'timer')" />
+        <q-route-tab :ripple="false" to="/learn" name="learn" :icon="icon('/learn', 'fitness_center')" />
       </q-tabs>
     </q-footer>
   </q-layout>
