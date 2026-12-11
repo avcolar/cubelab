@@ -151,7 +151,7 @@ const rightPad = [
 .overlay {
   --tile-size: 44px;
   --gap: 4px;
-  --edge: 12px;
+  --edge: 16px;
   position: absolute;
   top: 0;
   left: 0;
@@ -181,12 +181,12 @@ const rightPad = [
 }
 
 .group-bottom {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--edge));
+  bottom: var(--edge);
 }
 
 .pad {
   position: absolute;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--edge) + var(--tile-size) + 8px);
+  bottom: calc(var(--edge) + var(--tile-size) + 8px);
   display: flex;
   flex-direction: column;
   gap: var(--gap);

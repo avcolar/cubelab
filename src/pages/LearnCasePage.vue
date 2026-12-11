@@ -9,6 +9,7 @@
 
     <template v-else>
       <div class="case-header">
+        <case-pattern v-if="showThumb" class="case-thumb" :category-id="category.id" :case-item="item" size="64" />
         <div class="case-top">
           <glass-btn square icon="arrow_back" aria-label="Back" @click="goBack()" />
           <div class="case-title">{{ category.name }} - {{ item.name }}</div>
@@ -55,6 +56,7 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import CubeView from '../components/CubeView.vue'
+import CasePattern from '../components/CasePattern.vue'
 import GlassBtn from '../components/GlassBtn.vue'
 import { invertNotation, prettyAlgorithm } from '../learn/algorithm.js'
 import { getAdjacentCases, getCase, getCategory } from '../learn/index.js'
@@ -70,6 +72,7 @@ const shuffleText = computed(() => (item.value === null ? '' : invertNotation(it
 const initialMoves = computed(() => {
   return item.value === null ? [] : buildInitialMoves(item.value.solution)
 })
+const showThumb = computed(() => ['oll', 'pll'].includes(String(route.params.category)))
 const adjacent = computed(() => {
   return getAdjacentCases(String(route.params.category), String(route.params.caseId)) ?? { previous: null, next: null }
 })
@@ -93,6 +96,7 @@ function goBack () {
 }
 
 .case-header {
+  position: relative;
   flex: 0 0 auto;
   padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px;
 }
@@ -102,6 +106,15 @@ function goBack () {
   align-items: center;
   gap: 12px;
   margin-bottom: 12px;
+}
+
+.case-thumb {
+  float: right;
+  margin: 0 0 8px 12px;
+  display: block;
+  width: 64px;
+  height: 64px;
+  pointer-events: none;
 }
 
 .case-title {

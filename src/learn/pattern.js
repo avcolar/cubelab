@@ -132,6 +132,48 @@ export function f2lCube (state) {
   return polys
 }
 
+const SHORTEN = 4
+const HEAD_LEN = 3.5
+const HEAD_HALF = 2
+
+const centre = ([x, , z]) => [6 + (x + 1) * 16 + 7, 6 + (z + 1) * 16 + 7]
+
+/** Triangle with its tip at (x, y), pointing along unit vector (ux, uy). */
+function head (x, y, ux, uy) {
+  const bx = x - ux * HEAD_LEN
+  const by = y - uy * HEAD_LEN
+  return [[x, y], [bx - uy * HEAD_HALF, by + ux * HEAD_HALF], [bx + uy * HEAD_HALF, by - ux * HEAD_HALF]]
+    .map((q) => q.map((v) => v.toFixed(1)).join(',')).join(' ')
+}
+
+/**
+ * Arrows for a PLL case between the last-layer slots whose piece is not where it belongs
+ * (orientation ignored). A 2-cycle is one double-headed arrow, longer cycles one arrow per piece.
+ * @returns {{line: number[], heads: string[]}[]}
+ */
+export function pllArrows (state) {
+  const target = new Map(oriented.map((c) => [c.id, c.pos.join()]))
+  const slots = new Map(oriented.map((c) => [c.pos.join(), c.pos]))
+  const next = new Map() // current slot -> slot the piece there belongs in
+  for (const c of state) {
+    if (LAST_LAYER_IDS.includes(c.id) && c.pos.join() !== target.get(c.id)) next.set(c.pos.join(), target.get(c.id))
+  }
+  const arrows = []
+  for (const [from, to] of next) {
+    const double = next.get(to) === from
+    if (double && from > to) continue
+    const [x1, y1] = centre(slots.get(from))
+    const [x2, y2] = centre(slots.get(to))
+    const d = Math.hypot(x2 - x1, y2 - y1)
+    const [ux, uy] = [(x2 - x1) / d, (y2 - y1) / d]
+    const [sx, sy, ex, ey] = [x1 + ux * SHORTEN, y1 + uy * SHORTEN, x2 - ux * SHORTEN, y2 - uy * SHORTEN]
+    const heads = [head(ex, ey, ux, uy)]
+    if (double) heads.push(head(sx, sy, -ux, -uy))
+    arrows.push({ line: [sx, sy, ex, ey], heads })
+  }
+  return arrows
+}
+
 const cache = new Map()
 
 /**
@@ -146,7 +188,7 @@ export function getPattern (categoryId, item) {
     if (categoryId === 'oll') {
       pattern = lastLayerRects(lastLayerStickers(state), (c) => (c === YELLOW ? YELLOW : GREY))
     } else if (categoryId === 'pll') {
-      pattern = lastLayerRects(lastLayerStickers(state), (c) => c ?? GREY)
+      pattern = { ...lastLayerRects(lastLayerStickers(state), (c) => c ?? GREY), arrows: pllArrows(state) }
     } else if (categoryId === 'f2l') {
       pattern = { w: BOX.w, h: BOX.h, rects: [], polys: f2lCube(state) }
     }

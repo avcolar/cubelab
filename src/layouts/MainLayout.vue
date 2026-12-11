@@ -9,19 +9,24 @@
         align="justify"
         no-caps
         active-color="white"
-        indicator-color="white"
         class="text-white"
       >
-        <q-route-tab to="/" exact name="home" icon="sports_esports" />
-        <q-route-tab to="/timer" name="timer" icon="timer" />
-        <q-route-tab to="/learn" name="learn" icon="fitness_center" />
+        <q-route-tab to="/" exact name="home" :icon="icon('/', 'sports_esports')" />
+        <q-route-tab to="/timer" name="timer" :icon="icon('/timer', 'timer')" />
+        <q-route-tab to="/learn" name="learn" :icon="icon('/learn', 'fitness_center')" />
       </q-tabs>
     </q-footer>
   </q-layout>
 </template>
 
 <script setup>
+import { useRoute } from "vue-router";
 import { THEME, toCssColor } from "../theme.js";
+
+const route = useRoute();
+// Active tab: Rounded, inactive: Outlined.
+const icon = (path, name) =>
+  ((path === "/" ? route.path === "/" : route.path.startsWith(path)) ? "r_" : "o_") + name;
 
 const rootVars = {
   background: toCssColor(THEME.background),
@@ -41,5 +46,9 @@ const rootVars = {
      view and zeroes env(), so env() adapts to both. Quasar's default reads the injected
      --safe-area-inset-bottom, which caused the old double gap, so bypass it. */
   --q-safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.nav-footer :deep(.q-tab__indicator) {
+  display: none;
 }
 </style>

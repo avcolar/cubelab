@@ -3,7 +3,7 @@ import { applyMoves, createSolvedState } from '../../cube/index.js'
 import { THEME, toCssColor } from '../../theme.js'
 import { CROSS_ORIENTATION, buildInitialMoves } from '../cross.js'
 import { getCase, getCategory } from '../index.js'
-import { f2lCube, getPattern, lastLayerStickers } from '../pattern.js'
+import { f2lCube, getPattern, lastLayerStickers, pllArrows } from '../pattern.js'
 
 const col = (face) => toCssColor(THEME.stickers[face])
 const YELLOW = col('D')
@@ -79,5 +79,23 @@ describe('getPattern', () => {
   it('draws OLL in yellow and grey only', () => {
     const colours = new Set(getPattern('oll', getCase('oll', 'oll-28')).rects.map((r) => r.c))
     expect([...colours].every((c) => c === YELLOW || c === GREY)).toBe(true)
+  })
+})
+
+describe('PLL arrows', () => {
+  it('none for a solved last layer', () => {
+    expect(pllArrows(applyMoves(createSolvedState(), CROSS_ORIENTATION))).toEqual([])
+  })
+
+  it('every PLL case has arrows, one head per misplaced piece', () => {
+    const oriented = applyMoves(createSolvedState(), CROSS_ORIENTATION)
+    for (const item of getCategory('pll').cases) {
+      const state = setup('pll', item.id)
+      const slot = new Map(oriented.map((c) => [c.id, c.pos.join()]))
+      const misplaced = state.filter((c) => c.pos[1] === 1 && c.pos.join() !== slot.get(c.id)).length
+      const arrows = getPattern('pll', item).arrows
+      expect(arrows.length).toBeGreaterThan(0)
+      expect(arrows.reduce((n, a) => n + a.heads.length, 0)).toBe(misplaced)
+    }
   })
 })

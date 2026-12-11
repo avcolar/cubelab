@@ -8,6 +8,7 @@ export const THEME = Object.freeze({
   plastic: 0x25272e,
   crossMuted: 0x1b1d22,
   patternMuted: 0x8a8f98,
+  patternArrow: 0x000000,
   stickers: Object.freeze({
     U: 0xffffff,
     D: 0xffd600,
